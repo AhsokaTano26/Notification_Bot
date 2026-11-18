@@ -13,7 +13,7 @@ See [Docs](https://nonebot.dev/)
 
 ## Dependencies and Development
 
-Python 3.10+ is required. The runtime requirements in `pyproject.toml` and
+Python 3.12+ is required. The runtime requirements in `pyproject.toml` and
 `requirements.txt` are kept in sync. The October 2026 update uses
 [NoneBot 2.5.0](https://pypi.org/project/nonebot2/),
 [QQ adapter 1.7.3](https://pypi.org/project/nonebot-adapter-qq/), and
@@ -27,7 +27,7 @@ NB CLI, Ruff, Pyright, pytest and pytest-asyncio. Install or update the local
 development environment with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv venv  # First-time setup only; use any supported Python 3.10+ interpreter.
+uv venv  # First-time setup only; use any supported Python 3.12+ interpreter.
 uv pip install --upgrade -r pyproject.toml --extra dev
 source .venv/bin/activate
 pytest
@@ -46,8 +46,8 @@ installations can continue using `pip install --upgrade -r requirements.txt`.
 时使用当前工作目录下的 `data/notification_bot.sqlite3`。数据库会自动创建，
 不需要另外运行数据库服务，也不需要设置数据库环境变量。
 
-`.env` 仅负责 QQ 凭据、QQ 连接与事件选项、首次管理员引导，以及基础 `DRIVER`
-设置。下表配置不再读取同名环境变量，也不会自动导入旧值；升级后请通过 QQ 重新
+`.env` 提供 QQ 凭据、连接与事件选项、首次管理员引导、基础 `DRIVER`
+和 CVE 采集与分析设置。下表配置不再读取同名环境变量，也不会自动导入旧值；升级后请通过 QQ 重新
 填写。未设置目标群时 Bot 仍会启动，对应通知接口返回 503。
 
 | 数据库配置项 | 通知接口 / 用途 | 值 |
@@ -296,3 +296,10 @@ before exposing `/qq/webhook` or any notification webhook path to the
 internet. Stop it with
 `docker compose -f compose.yaml down`. For a non-container installation, use
 `pip install -r requirements.txt` and start with `python bot.py`.
+
+## CVE 漏洞情报
+
+Bot 通过 `/cve` 提供 NVD、CVE.org、CISA KEV、FIRST EPSS 和 OSV 漏洞情报。
+在 Bot 的环境文件中设置 `CVE_ENABLED=true` 并重启，发送 `/cve stats` 查看采集进度。
+仅 Bot 超级管理员可在目标群发送 `/cve sub on` 开启订阅。首次同步完成后，
+该群会收到一份近 7 天重大漏洞摘要，后续按群设置接收预警和日报。[命令与配置说明](docs/cve-intel.md)

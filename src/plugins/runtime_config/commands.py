@@ -17,6 +17,7 @@ from .database import SETTING_KEYS
 
 HELP_TEXT = """通知 Bot 管理（仅超级管理员）
 /配置 help 或 /help 或 /帮助：本帮助
+/cve help：查看漏洞情报查询和群订阅命令
 /配置 list：查看配置（Push URL 隐藏）
 /配置 set 配置项 值：保存并即时生效
 /配置 unset 配置项：清空，停用对应通知
