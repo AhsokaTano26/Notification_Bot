@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import UTC, datetime
 from http import HTTPStatus
 from time import time
@@ -15,9 +16,10 @@ from nonebot.adapters.qq import Bot
 from nonebot.adapters.qq.exception import ActionFailed
 
 from .delivery import Job, Notifications
+from .enrichment import Enricher
 from .feeds import pages
 from .models import SOURCES
-from .reports import Reporter
+from .reports import Reporter, notification
 from .store import Store
 
 if TYPE_CHECKING:
@@ -36,6 +38,7 @@ class Service:
             epss_history_days=config.cve_epss_history_days,
         )
         self.queue = Notifications(self.store, config.cve_timezone)
+        self.enricher = Enricher(self.store)
         self.reporter = Reporter(
             self.store,
             api_key=config.cve_openai_api_key.get_secret_value(),
@@ -49,6 +52,8 @@ class Service:
         await self.store.init()
         await self.queue.initialize()
         await self.reporter.initialize()
+        await self.enricher.initialize()
+        await self._assets()
         await self.store.run(
             lambda db: (
                 db.execute(
@@ -58,6 +63,25 @@ class Service:
             ),
             write=True,
         )
+
+    async def _assets(self) -> None:
+        from .assets import load_assets
+
+        if not self.config.cve_asset_file:
+            await self.store.set_assets([])
+            return
+        if self.config.cve_asset_file:
+            try:
+                assets = await asyncio.to_thread(
+                    load_assets, self.config.cve_asset_file
+                )
+                await self.store.set_assets(assets)
+            except (OSError, ValueError, TypeError) as exc:
+                # Invalid/deleted inventory must invalidate stale asset assertions.
+                await self.store.set_assets([])
+                logger.warning(
+                    f"CVE 资产上下文无法读取，已恢复未知状态 ({type(exc).__name__})"
+                )
 
     async def _feed(self, source: str, client: httpx.AsyncClient) -> None:
         interval = max(
@@ -120,13 +144,7 @@ class Service:
         body = job.body
         if job.ident:
             bulletin = await self.store.lookup(job.ident)
-            if bulletin:
-                report = await self.reporter.report(bulletin)
-                body = "重大漏洞预警\n" + report
-                if len(body) > QQ_LIMIT:
-                    body = body[:1700] + f"\n完整报告及全部来源：/cve {job.ident}"
-            else:
-                body = ""
+            body = notification(bulletin) if bulletin else ""
         if not body or not await self.queue.eligible(bot.self_id, job):
             await self.queue.finish(job, "cancelled", datetime.now(UTC))
             return
@@ -151,9 +169,17 @@ class Service:
             await self.queue.finish(job, "unknown", datetime.now(UTC))
         else:
             await self.queue.finish(job, "sent", datetime.now(UTC))
+        logger.info(
+            "cve.delivery "
+            + json.dumps(
+                {"id": job.ident, "job": job.row_id, "tries": job.tries},
+                ensure_ascii=False,
+            )
+        )
 
     async def _dispatch(self) -> None:
         while True:
+            await self._assets()
             await self.queue.schedule(datetime.now(UTC))
             busy = False
             for bot in tuple(get_bots().values()):
@@ -191,6 +217,7 @@ class Service:
                     asyncio.TaskGroup() as workers,
                 ):
                     workers.create_task(self._optimize(), name="cve-index")
+                    workers.create_task(self.enricher.run(client), name="cve-vendor")
                     for source in SOURCES:
                         workers.create_task(
                             self._feed(source, client), name=f"cve-{source}"

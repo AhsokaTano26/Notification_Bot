@@ -12,6 +12,7 @@ from urllib.parse import quote
 from cvss import CVSS2, CVSS3, CVSS4
 from cvss.exceptions import CVSSError
 
+from .evidence import material, text, url
 from .models import Fact
 
 if TYPE_CHECKING:
@@ -87,6 +88,16 @@ def _metrics(data: dict, metrics: Iterable[dict]) -> None:
         and 0 <= m["baseScore"] <= 10  # noqa: PLR2004
     ]
     if candidates:
+        data.setdefault("ratings", []).extend(
+            {
+                "issuer": m.get("issuer", data.get("issuer", "source")),
+                "score": float(m["baseScore"]),
+                "version": m.get("version", ""),
+                "vector": m.get("vectorString", ""),
+                "status": m.get("status", ""),
+            }
+            for m in candidates
+        )
         best = max(candidates, key=lambda item: str(item.get("version", "")))
         data["cvss"] = float(best["baseScore"])
         vec = best.get("vectorString", "")
@@ -120,14 +131,33 @@ def nvd_fact(row: dict) -> Fact:
     data = {
         "url": f"https://nvd.nist.gov/vuln/detail/{ident}",
         "withdrawn": row.get("vulnStatus") == "Rejected",
+        "issuer": "NVD",
     }
+    data.update(
+        material(
+            row,
+            [
+                d.get("value", "")
+                for d in row.get("descriptions", [])
+                if d.get("lang") == "en"
+            ],
+            row.get("references", []),
+        )
+    )
     _dates(data, row.get("published"), row.get("lastModified"))
     metrics = chain.from_iterable(row.get("metrics", {}).values())
     cvss = sorted(
         (m for m in metrics if isinstance(m, dict)),
         key=lambda m: m.get("type") != "Primary",
     )
-    _metrics(data, (m["cvssData"] for m in cvss if "cvssData" in m))
+    _metrics(
+        data,
+        (
+            {**m["cvssData"], "issuer": m.get("source", "NVD")}
+            for m in cvss
+            if "cvssData" in m
+        ),
+    )
     data["weaknesses"] = _weaknesses(
         d.get("value", "")
         for w in row.get("weaknesses", [])
@@ -240,6 +270,29 @@ def cve_fact(row: dict) -> Fact:
     if any(_active_exploitation(adp, ident) for adp in enrichments):
         data["exploited"] = True
     sections = [containers.get("cna", {}), *enrichments]
+    cna = sections[0]
+    data["issuer"] = cna.get("providerMetadata", {}).get("shortName", "CNA")
+    data["disputed"] = "disputed" in cna.get("tags", [])
+    descriptions = [
+        d.get("value", "")
+        for c in sections
+        for d in c.get("descriptions", [])
+        if d.get("lang") in {"en", "eng"}
+    ]
+    # Detailed metric scenarios are prose evidence, separate from the vector.
+    descriptions.extend(
+        s.get("value", "")
+        for c in sections
+        for m in c.get("metrics", [])
+        for s in m.get("scenarios", [])
+        if s.get("lang") == "en"
+    )
+    data.update(
+        material(
+            row, descriptions, [r for c in sections for r in c.get("references", [])]
+        )
+    )
+    _guidance(data, sections)
     items = [a for c in sections for a in c.get("affected", [])]
     _label(
         data,
@@ -247,18 +300,66 @@ def cve_fact(row: dict) -> Fact:
         (a.get("product") or a.get("packageName", "") for a in items),
     )
     versions, fixes = [], []
+    data["remediations"] = []
+    component_requirements = []
     for item in items:
-        if any(
-            item.get(k)
-            for k in ("platforms", "modules", "programFiles", "programRoutines")
-        ):
-            continue
         name = product(item.get("product")) or product(item.get("packageName"))
+        qualifiers = {
+            k: item[k]
+            for k in ("platforms", "modules", "programFiles", "programRoutines")
+            if item.get(k)
+        }
+        if qualifiers:
+            component_requirements.append({"product": name, **qualifiers})
         for record in item.get("versions", []):
+            if record.get("versionType") == "git":
+                continue
             listed, fixed = _affected_versions(name, record)
             versions.extend(listed)
             fixes.extend(fixed)
+            for value in fixed:
+                data["remediations"].append(
+                    {
+                        "kind": "upstream_release",
+                        "product": name,
+                        "version": value.removeprefix(name + " "),
+                        "status": "fixed",
+                        "qualifiers": qualifiers,
+                    }
+                )
+            # Linux CNA explicitly marks fixed stable branches unaffected. Do not
+            # interpret an arbitrary exclusive affected endpoint as a fixed release.
+            start = version(record.get("version"))
+            branch = version(record.get("lessThanOrEqual"))
+            if (
+                record.get("status") == "unaffected"
+                and start
+                and start != "0"
+                and (branch or record.get("versionType") == "original_commit_for_fix")
+            ):
+                data["remediations"].append(
+                    {
+                        "kind": "upstream_release",
+                        "product": name,
+                        "version": start,
+                        "branch": branch,
+                        "status": "fixed",
+                        "qualifiers": qualifiers,
+                    }
+                )
+                fixes.append(
+                    f"{name} {start}" + (f" (branch {branch})" if branch else "")
+                )
+    for link in data["links"]:
+        value = link["url"]
+        if re.fullmatch(
+            r"https://git\.kernel\.org/stable/c/[a-f0-9]{40}", value
+        ) or "patch" in link.get("tags", []):
+            data["remediations"].append(
+                {"kind": "upstream_commit", "url": value, "status": "reference_only"}
+            )
     data["versions"], data["fixes"] = _unique(versions), _unique(fixes)
+    data["component_requirements"] = component_requirements[:32]
     data["weaknesses"] = _weaknesses(
         d.get("cweId", "")
         for c in sections
@@ -268,7 +369,7 @@ def cve_fact(row: dict) -> Fact:
     _metrics(
         data,
         (
-            v
+            {**v, "issuer": c.get("providerMetadata", {}).get("shortName", "CNA")}
             for c in sections
             for m in c.get("metrics", [])
             for k, v in m.items()
@@ -276,6 +377,44 @@ def cve_fact(row: dict) -> Fact:
         ),
     )
     return Fact(ident, ident, data)
+
+
+def _prose(entries: list[dict]) -> str:
+    values = []
+    for entry in entries:
+        value = text(entry.get("value"))
+        if not value:
+            media = entry.get("supportingMedia", [])
+            value = next(
+                (
+                    text(m.get("value"))
+                    for m in media
+                    if m.get("type") in {"text/markdown", "text/plain"}
+                    and m.get("base64", False) is False
+                ),
+                "",
+            )
+        if value and value not in values:
+            values.append(value)
+    return text("\n".join(values))
+
+
+def _guidance(data: dict, sections: list[dict]) -> None:
+    for source, target in (
+        ("workarounds", "mitigation"),
+        ("solutions", "official_solutions"),
+        ("configurations", "deployment_conditions"),
+    ):
+        value = _prose(
+            [
+                entry
+                for section in sections
+                for entry in section.get(source, [])
+                if isinstance(entry, dict)
+            ]
+        )
+        if value:
+            data[target] = value
 
 
 def kev_fact(row: dict) -> Fact:
@@ -352,17 +491,36 @@ def osv_facts(row: dict) -> list[Fact]:
     key = row["id"]
     if not OSV_ID.fullmatch(key):
         raise ValueError("Invalid OSV advisory ID")  # noqa: TRY003
+    links = {
+        kind: _unique(
+            x.upper() if CVE.fullmatch(x) else x
+            for x in row.get(kind, [])
+            if isinstance(x, str) and OSV_ID.fullmatch(x)
+        )
+        for kind in ("aliases", "related", "upstream")
+    }
     aliases = _unique(
-        cve_id(x) for x in [key, *row.get("aliases", [])] if CVE.fullmatch(x)
+        cve_id(x)
+        for x in [key, *links["aliases"], *links["upstream"], *links["related"]]
+        if CVE.fullmatch(x)
     )
     data = {
         "url": "https://osv.dev/vulnerability/" + quote(key, safe=""),
         "withdrawn": bool(row.get("withdrawn")),
+        **links,
     }
+    data.update(
+        material(
+            row,
+            [row.get("details", ""), row.get("summary", "")],
+            row.get("references", []),
+        )
+    )
     _dates(data, row.get("published"), row.get("modified"))
     affected = row.get("affected", [])
     _label(data, [], (a.get("package", {}).get("name", "") for a in affected))
     versions, fixes = [], []
+    data["remediations"] = []
     for entry in affected:
         if name := product(entry.get("package", {}).get("name")):
             ecosystem = entry["package"].get("ecosystem", "")
@@ -374,9 +532,101 @@ def osv_facts(row: dict) -> list[Fact]:
             listed, fixed = _osv_intervals(name, entry)
             versions.extend(listed)
             fixes.extend(fixed)
+            for rng in entry.get("ranges", []):
+                kind = (
+                    "upstream_commit"
+                    if rng.get("type") == "GIT"
+                    else "distribution_package"
+                    if ecosystem.split(":")[0]
+                    in {
+                        "Debian",
+                        "Ubuntu",
+                        "Red Hat",
+                        "AlmaLinux",
+                        "Rocky Linux",
+                        "Alpine",
+                        "SUSE",
+                        "Amazon Linux",
+                    }
+                    else "upstream_release"
+                )
+                for ev in rng.get("events", []):
+                    if fixed_version := version(ev.get("fixed")):
+                        data["remediations"].append(
+                            {
+                                "kind": kind,
+                                "product": name,
+                                "ecosystem": ecosystem,
+                                "version": fixed_version,
+                                "repo": url(rng.get("repo")),
+                                "status": "fixed",
+                            }
+                        )
     data["versions"], data["fixes"] = _unique(versions), _unique(fixes)
     database = row.get("database_specific", {})
     data["weaknesses"] = _weaknesses(database.get("cwe_ids", []) or [])
+    data["severity"] = text(database.get("severity"), 64)
     _metrics(data, _osv_scores(row.get("severity", [])))
     data["_aliases"] = aliases or [key]
     return [Fact(ident, key, data) for ident in data["_aliases"]]
+
+
+def redhat_fact(row: dict) -> Fact:
+    """Red Hat's public security database is authoritative for its package states."""
+    ident = cve_id(row["name"])
+    data = {
+        "issuer": "Red Hat",
+        "severity": text(row.get("threat_severity"), 64),
+        "statement": text(row.get("statement")),
+        "mitigation": text(row.get("mitigation")),
+        "remediations": [],
+    }
+    references = [
+        {"url": v} for group in row.get("references", []) for v in group.split()
+    ]
+    data.update(material(row, row.get("details", []), references))
+    _dates(data, row.get("public_date"), row.get("last_modified_date"))
+    metric = row.get("cvss3", {})
+    with suppress(ValueError, TypeError):
+        _metrics(
+            data,
+            [
+                {
+                    "baseScore": float(metric.get("cvss3_base_score")),
+                    "version": "3.1",
+                    "vectorString": metric.get("cvss3_scoring_vector", ""),
+                    "status": metric.get("status", ""),
+                }
+            ],
+        )
+    data["weaknesses"] = _weaknesses(re.findall(r"CWE-\d+", row.get("cwe", "")))
+    for entry in row.get("affected_release", []):
+        package = text(entry.get("package"), 200)
+        kind = (
+            "container_image"
+            if "/" in package or "openshift/" in entry.get("product_name", "").lower()
+            else "distribution_package"
+        )
+        data["remediations"].append(
+            {
+                "kind": kind,
+                "product": text(entry.get("product_name"), 200),
+                "package": package,
+                "advisory": text(entry.get("advisory"), 120),
+                "released": text(entry.get("release_date"), 64),
+                "cpe": text(entry.get("cpe"), 300),
+                "status": "fixed" if package else "advisory_available",
+            }
+        )
+    for entry in row.get("package_state", []):
+        package = text(entry.get("package_name"), 200)
+        data["remediations"].append(
+            {
+                "kind": "container_image" if "/" in package else "distribution_package",
+                "product": text(entry.get("product_name"), 200),
+                "package": package,
+                "cpe": text(entry.get("cpe"), 300),
+                "status": text(entry.get("fix_state"), 64) or "unknown",
+            }
+        )
+    return Fact(ident, ident, data)

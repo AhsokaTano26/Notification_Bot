@@ -105,7 +105,7 @@ def test_aggregate_fingerprint_and_output_remain_stable() -> None:
         ],
     )
     assert item.fingerprint == (
-        "3c5f5bc74eda5d27e22da0e8105f3c85094477ef6841d951f1b6f5547e8f7299"
+        "aa969d8634425f86f3b0de4a11756e2fc0544fabce57764aced9ce5c07f583e8"
     )
     assert item.products == ["Demo"]
     assert item.score == 68  # noqa: PLR2004

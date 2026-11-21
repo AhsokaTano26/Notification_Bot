@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
+import logging
 import sqlite3
 import time
 from collections import defaultdict
@@ -14,8 +16,17 @@ from typing import TYPE_CHECKING, Any
 
 from filelock import AsyncFileLock
 
-from . import search_index
-from .models import SOURCES, URGENT_SCORE, Bulletin, Evidence, Listing, Page, aggregate
+from . import identity, lifecycle, risk, search_index
+from .models import (
+    EVIDENCE_SOURCES,
+    SOURCES,
+    URGENT_SCORE,
+    Bulletin,
+    Evidence,
+    Listing,
+    Page,
+    aggregate,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -23,6 +34,8 @@ if TYPE_CHECKING:
 
 _BATCH = 400  # Below the variable limit even on older SQLite builds.
 _BUSY_SECONDS = 60
+MAX_SUPPRESSION_HOURS = 8760
+_LOG = logging.getLogger(__name__)
 _AUDIT_FIELDS = {
     "cvss": "CVSS",
     "epss": "EPSS",
@@ -38,6 +51,17 @@ _AUDIT_FIELDS = {
     "weaknesses": "弱点类型",
     "published": "发布时间",
     "vector": "CVSS 向量",
+    "remediations": "分层修复信息",
+    "descriptions": "技术证据",
+    "severity": "厂商评级",
+    "statement": "厂商适用条件",
+    "aliases": "等价编号",
+    "related": "关联公告",
+    "advisory_hash": "共享公告内容",
+    "mitigation": "缓解措施",
+    "official_solutions": "官方修复说明",
+    "deployment_conditions": "部署条件",
+    "component_requirements": "受影响组件限定",
 }
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS sources (
@@ -145,19 +169,70 @@ def _load(db: sqlite3.Connection, ids: list[str]) -> list[Bulletin]:
     for offset in range(0, len(ids), _BATCH):
         chunk = ids[offset : offset + _BATCH]
         facts = _evidence(db, chunk)
-        result.extend(
-            aggregate(ident, facts[ident]) for ident in chunk if ident in facts
-        )
+        for ident in chunk:
+            if ident not in facts:
+                continue
+            item = aggregate(ident, facts[ident])
+            _asset_risk(db, item)
+            row = db.execute("SELECT * FROM incidents WHERE id=?", (ident,)).fetchone()
+            if row:
+                item.first_seen, item.last_seen = row["first_seen"], row["last_seen"]
+                item.lifecycle, item.change_kind = row["state"], row["change_kind"]
+                if (
+                    item.change_kind == "historical_product_advisory"
+                    and not item.urgent
+                ):
+                    item.level = "P3" if item.cvss is not None else "待研判"
+                if (
+                    row["state"] in {"mitigated", "resolved", "withdrawn"}
+                    or row["suppressed_until"] > datetime.now(UTC).isoformat()
+                ):
+                    item.urgent = False
+                    item.urgent_reason = "生命周期或人工抑制：" + (
+                        row["reason"] or row["state"]
+                    )
+            item.source_checks = {
+                r["source"]: {"ready": bool(r["ready"]), "updated": r["updated"]}
+                for r in db.execute("SELECT source,ready,updated FROM sources")
+            }
+            if db.execute(
+                "SELECT 1 FROM sqlite_schema WHERE name='enrichment_checks'"
+            ).fetchone():
+                for check in db.execute(
+                    "SELECT source,checked,status,error FROM enrichme"
+                    "nt_checks WHERE id=?",
+                    (ident,),
+                ):
+                    item.source_checks[check["source"]] = dict(check)
+            for source in SOURCES:
+                item.source_checks[source]["record_present"] = any(
+                    row[0] == source for row in facts[ident]
+                )
+            result.append(item)
     return result
+
+
+def _asset_risk(db: sqlite3.Connection, item: Bulletin) -> None:
+    risk.assess(item)
+    row = db.execute("SELECT value FROM meta WHERE key='asset_context'").fetchone()
+    if row:
+        risk.assess(item, json.loads(row[0]))
+        item.fingerprint = hashlib.sha256(
+            (item.fingerprint + _json(item.asset_findings)).encode()
+        ).hexdigest()
 
 
 def _stage(db: sqlite3.Connection, source: str, page: Page) -> str:
     """An incoming NULL removes exactly one association for this source."""
+    if source == "osv":
+        page = identity.normalize(db, page)
     db.execute(
-        "CREATE TEMP TABLE incoming(id TEXT, k TEXT, p TEXT, PRIMARY KEY(id,k)) "
+        "CREATE TEMP TABLE incoming(id TEXT, k TEXT, p TEXT, s TEXT, "
+        "PRIMARY KEY(id,k)) "
         "WITHOUT ROWID"
     )
-    entries: dict[tuple[str, str], str | None] = {}
+    entries: dict[tuple[str, str], tuple[str | None, str]] = {}
+    snapshot = page.cursor.get("snapshot_id", "")
     aliases = (
         {
             fact.key: set(fact.data["_aliases"])
@@ -168,34 +243,40 @@ def _stage(db: sqlite3.Connection, source: str, page: Page) -> str:
         else {}
     )
     for fact in page.facts:
-        data = fact.data
+        data = fact.data.copy()
+        record_snapshot = data.pop("_preserve_snapshot", snapshot)
         if fact.key in aliases:
             if fact.ident not in aliases[fact.key]:
                 continue
             data = {key: value for key, value in data.items() if key != "_aliases"}
-        entries[fact.ident, fact.key] = None if data.get("removed") else _json(data)
+        entries[fact.ident, fact.key] = (
+            None if data.get("removed") else _json(data),
+            record_snapshot,
+        )
     for key, members in aliases.items():
         existing = db.execute(
             "SELECT id FROM facts WHERE source=? AND record_key=?", (source, key)
         )
         for (ident,) in existing:
             if ident not in members:
-                entries[ident, key] = None
+                entries[ident, key] = (None, snapshot)
     db.executemany(
-        "INSERT INTO incoming VALUES (?,?,?)",
-        ((ident, key, payload) for (ident, key), payload in entries.items()),
+        "INSERT INTO incoming VALUES (?,?,?,?)",
+        (
+            (ident, key, payload, stamp)
+            for (ident, key), (payload, stamp) in entries.items()
+        ),
     )
-    snapshot = page.cursor.get("snapshot_id", "")
     if snapshot and page.complete:
         db.execute(
-            "INSERT OR IGNORE INTO incoming SELECT id,record_key,NULL FROM facts "
+            "INSERT OR IGNORE INTO incoming SELECT id,record_key,NULL,'' FROM facts "
             "WHERE source=? AND snapshot<>?",
             (source, snapshot),
         )
     return snapshot
 
 
-def _apply_evidence(db: sqlite3.Connection, source: str, snapshot: str) -> int:
+def _apply_evidence(db: sqlite3.Connection, source: str) -> int:
     db.execute(
         """
         CREATE TEMP TABLE changes AS
@@ -204,7 +285,8 @@ def _apply_evidence(db: sqlite3.Connection, source: str, snapshot: str) -> int:
             CASE WHEN f.id IS NULL THEN 'added' WHEN i.p IS NULL THEN 'removed'
                  ELSE 'updated' END AS action,
             (i.p IS NULL OR f.id IS NULL OR
-             json_remove(i.p,'$.modified') <> json_remove(f.payload,'$.modified'))
+             json_remove(i.p,'$.modified','$.record_hash') <>
+             json_remove(f.payload,'$.modified','$.record_hash'))
              AS material
         FROM incoming i LEFT JOIN facts f
         ON f.id=i.id AND f.source=? AND f.record_key=i.k
@@ -220,12 +302,12 @@ def _apply_evidence(db: sqlite3.Connection, source: str, snapshot: str) -> int:
     db.execute(
         """
         INSERT INTO facts(id,source,record_key,payload,snapshot)
-        SELECT id,?,k,p,? FROM incoming WHERE p IS NOT NULL
+        SELECT id,?,k,p,s FROM incoming WHERE p IS NOT NULL
         ON CONFLICT(id,source,record_key) DO UPDATE
         SET payload=excluded.payload,snapshot=excluded.snapshot
         WHERE facts.payload<>excluded.payload OR facts.snapshot<>excluded.snapshot
         """,
-        (source, snapshot),
+        (source,),
     )
     return db.execute(
         "SELECT count(*) FILTER (WHERE action='added') - "
@@ -271,6 +353,7 @@ def _project(
                     )
                 continue
             item = aggregate(ident, facts[ident])
+            _asset_risk(db, item)
             if item.fingerprint == fingerprint:
                 continue
             db.execute(
@@ -286,6 +369,32 @@ def _project(
                     item.latest_event,
                     max(item.published, item.kev_date),
                     item.fingerprint,
+                ),
+            )
+            lifecycle.project(
+                db,
+                item,
+                at,
+                added=bool(
+                    db.execute(
+                        "SELECT 1 FROM changes WHERE id=? AND action='added'", (ident,)
+                    ).fetchone()
+                ),
+            )
+            _LOG.log(
+                logging.INFO if initialized and source != "epss" else logging.DEBUG,
+                "cve.assessed %s",
+                _json(
+                    {
+                        "id": ident,
+                        "source": source,
+                        "level": item.level,
+                        "urgent": item.urgent,
+                        "reason": item.urgent_reason,
+                        "change": item.change_kind,
+                        "policy": item.policy,
+                        "fingerprint": item.fingerprint,
+                    }
                 ),
             )
             crossed = any((previous >= t) != (item.score >= t) for t in thresholds)
@@ -380,15 +489,19 @@ def _history_record(row: sqlite3.Row) -> dict[str, Any]:
 
 
 def _ingest(db: sqlite3.Connection, source: str, page: Page, days: int) -> None:
-    if source not in SOURCES:
+    if source not in EVIDENCE_SOURCES:
         msg = f"Unknown advisory source {source!r}"
         raise ValueError(msg)
     observed = datetime.now(UTC)
     at = observed.isoformat(timespec="microseconds")
     initialized = db.execute("SELECT 1 FROM meta WHERE key='initialized_at'").fetchone()
-    snapshot = _stage(db, source, page)
-    count = _apply_evidence(db, source, snapshot)
-    _project(db, source, at, initialized=bool(initialized))
+    rebuilding = db.execute(
+        "SELECT value FROM meta WHERE key='policy_rebuild'"
+    ).fetchone()
+    _stage(db, source, page)
+    count = _apply_evidence(db, source)
+    backfill = rebuilding and source in json.loads(rebuilding[0])
+    _project(db, source, at, initialized=bool(initialized) and not backfill)
     if source == "epss":
         _prediction_history(db, observed, days)
     else:
@@ -398,6 +511,14 @@ def _ingest(db: sqlite3.Connection, source: str, page: Page, days: int) -> None:
         "WHERE source=?",
         (_json(page.cursor), page.complete, at, count, source),
     )
+    if rebuilding and page.complete:
+        pending = [name for name in json.loads(rebuilding[0]) if name != source]
+        if pending:
+            db.execute(
+                "UPDATE meta SET value=? WHERE key='policy_rebuild'", (_json(pending),)
+            )
+        else:
+            db.execute("DELETE FROM meta WHERE key='policy_rebuild'")
     if page.complete and not initialized:
         db.execute(
             "INSERT INTO meta(key,value) SELECT 'initialized_at',? "
@@ -444,11 +565,28 @@ class Store:
                         raise
                     time.sleep(0.05)
             with db:
-                db.executescript("BEGIN IMMEDIATE;\n" + _SCHEMA)
+                db.executescript(
+                    "BEGIN IMMEDIATE;\n" + _SCHEMA + identity.SCHEMA + lifecycle.SCHEMA
+                )
                 db.executemany(
                     "INSERT OR IGNORE INTO sources(source) VALUES (?)",
                     ((source,) for source in SOURCES),
                 )
+                if not db.execute(
+                    "SELECT 1 FROM meta WHERE key='event_policy'"
+                ).fetchone():
+                    if db.execute("SELECT 1 FROM bulletins LIMIT 1").fetchone():
+                        db.execute(
+                            "INSERT INTO meta VALUES('policy_rebuild',?)",
+                            (_json(["cve", "nvd", "osv"]),),
+                        )
+                        db.execute(
+                            "UPDATE sources SET cursor='{}',ready=0 WHERE sou"
+                            "rce IN ('cve','nvd','osv')"
+                        )
+                    db.execute(
+                        "INSERT INTO meta VALUES('event_policy',?)", (risk.POLICY,)
+                    )
                 if db.execute(_COUNT_TOTAL).fetchone() is None:
                     if db.execute("SELECT 1 FROM bulletins LIMIT 1").fetchone():
                         db.execute(
@@ -515,7 +653,11 @@ class Store:
     async def ready(self) -> bool:
         return await self.run(
             lambda db: (
-                db.execute("SELECT 1 FROM meta WHERE key='initialized_at'").fetchone()
+                db.execute(
+                    "SELECT 1 FROM meta WHERE key='initialized_at' AN"
+                    "D NOT EXISTS(SELECT 1 FROM meta WHERE key='polic"
+                    "y_rebuild')"
+                ).fetchone()
                 is not None
             )
         )
@@ -535,11 +677,138 @@ class Store:
                 "SELECT id FROM bulletins WHERE id=? COLLATE NOCASE", (ident.strip(),)
             ).fetchone()
             if not row:
-                return None
+                aliases = db.execute(
+                    "SELECT event_id FROM identity_map WHERE alias=? COLLATE NOCASE",
+                    (ident.strip(),),
+                ).fetchall()
+                if len(aliases) != 1:
+                    return None
+                row = aliases[0]
             items = _load(db, [row[0]])
             return items[0] if items else None
 
         return await self.run(read)
+
+    async def set_assets(self, assets: list[dict[str, Any]]) -> None:
+        """Persist asset assertions and re-evaluate them when evidence expires."""
+
+        def update(db: sqlite3.Connection) -> None:
+            old = db.execute(
+                "SELECT value FROM meta WHERE key='asset_context'"
+            ).fetchone()
+            encoded = _json(assets)
+            now = datetime.now(UTC)
+            deadline = db.execute(
+                "SELECT value FROM meta WHERE key='asset_context_deadline'"
+            ).fetchone()
+            if (
+                old
+                and old[0] == encoded
+                and (not deadline or not deadline[0] or deadline[0] > now.isoformat())
+            ):
+                return
+            previous = json.loads(old[0]) if old else []
+            ids = {
+                ident
+                for asset in [*assets, *previous]
+                for ident in asset.get("vulnerabilities", {})
+            }
+            db.execute(
+                "INSERT OR REPLACE INTO meta VALUES('asset_context',?)", (encoded,)
+            )
+            deadlines = []
+            for asset in assets:
+                for verdict in asset.get("vulnerabilities", {}).values():
+                    try:
+                        expires = (
+                            datetime.fromisoformat(verdict.get("checked_at", ""))
+                            + risk.ASSET_MAX_AGE
+                        )
+                        if expires > now:
+                            deadlines.append(expires.isoformat())
+                    except (ValueError, TypeError):
+                        continue
+            db.execute(
+                "INSERT OR REPLACE INTO meta VALUES('asset_context_deadline',?)",
+                (min(deadlines, default=""),),
+            )
+            for item in _load(db, sorted(ids)):
+                at = datetime.now(UTC).isoformat(timespec="microseconds")
+                lifecycle.project(db, item, at, added=False)
+                db.execute(
+                    "INSERT INTO events(id,score,previous,created) VALUES(?,?,?,?)",
+                    (item.ident, item.score, item.score, at),
+                )
+
+        await self.run(update, write=True)
+
+    async def advisory_evidence(self, ident: str) -> list[dict[str, Any]]:
+        """Return complete shared product matrices for an incident on demand."""
+
+        def read(db: sqlite3.Connection) -> list[dict[str, Any]]:
+            return [
+                {
+                    "source": row["source"],
+                    "key": row["record_key"],
+                    "data": json.loads(row["payload"]),
+                }
+                for row in db.execute(
+                    "SELECT DISTINCT a.source,a.record_key,a.payload FROM facts f "
+                    "JOIN advisory_records a ON a.source=f.source "
+                    "AND a.record_key=f.record_key "
+                    "WHERE f.id=? ORDER BY a.source,a.record_key",
+                    (ident,),
+                )
+            ]
+
+        return await self.run(read)
+
+    async def transition(
+        self, ident: str, state: str, reason: str, *, suppress_hours: int = 0
+    ) -> None:
+        from datetime import timedelta
+
+        if (
+            state not in lifecycle.STATES
+            or not reason.strip()
+            or not 0 <= suppress_hours <= MAX_SUPPRESSION_HOURS
+        ):
+            raise ValueError("无效状态、原因或抑制时间")
+        item = await self.lookup(ident)
+        if item is None:
+            raise ValueError("本地未收录或编号关联多个事件")
+        now = datetime.now(UTC)
+
+        def update(db: sqlite3.Connection) -> None:
+            until = (
+                (now + timedelta(hours=suppress_hours)).isoformat()
+                if suppress_hours
+                else ""
+            )
+            db.execute(
+                "UPDATE incidents SET state=?,reason=?,suppressed_until=? WHERE id=?",
+                (state, reason[:500], until, item.ident),
+            )
+            db.execute(
+                "INSERT INTO history(id,source,record_key,at,acti"
+                "on,changes) VALUES(?,'local',?,?,'lifecycle',?)",
+                (
+                    item.ident,
+                    item.ident,
+                    now.isoformat(),
+                    _json(
+                        {
+                            "state": [item.lifecycle, state],
+                            "reason": [None, reason[:500]],
+                            "suppressed_until": [None, until],
+                        }
+                    ),
+                ),
+            )
+            _asset_risk(db, item)
+            lifecycle.project(db, item, now.isoformat(), added=False)
+
+        await self.run(update, write=True)
 
     async def search(self, term: str, limit: int = 10) -> list[Listing]:
         def read(db: sqlite3.Connection) -> list[Listing]:
@@ -637,7 +906,10 @@ class Store:
             }
             return {
                 "total": total[0],
-                "ready": bool(cutoff),
+                "ready": bool(cutoff)
+                and not db.execute(
+                    "SELECT 1 FROM meta WHERE key='policy_rebuild'"
+                ).fetchone(),
                 "initialized_at": cutoff[0] if cutoff else None,
                 "sources": sources,
             }

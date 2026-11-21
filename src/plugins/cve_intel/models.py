@@ -10,7 +10,11 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
 
+from . import assessment, risk
+from .evidence import url
+
 SOURCES = ("nvd", "cve", "kev", "epss", "osv")
+EVIDENCE_SOURCES = (*SOURCES, "redhat")
 URGENT_SCORE = 85
 CRITICAL_CVSS = 9.0
 _MAX_CVSS = 10
@@ -114,6 +118,32 @@ class Bulletin:
     references: dict[str, str] = field(default_factory=dict)
     citations: dict[str, list[str]] = field(default_factory=dict)
     fingerprint: str = ""
+    aliases: list[str] = field(default_factory=list)
+    related: list[str] = field(default_factory=list)
+    timeline: list[dict[str, Any]] = field(default_factory=list)
+    technical: dict[str, list[dict[str, str]]] = field(default_factory=dict)
+    affected_components: list[str] = field(default_factory=list)
+    remediations: list[dict[str, Any]] = field(default_factory=list)
+    ratings: list[dict[str, Any]] = field(default_factory=list)
+    conflicts: list[str] = field(default_factory=list)
+    evidence_hashes: dict[str, str] = field(default_factory=dict)
+    disputed: bool = False
+    generic_score: int | None = None
+    score_range: tuple[int, int] = (0, 100)
+    risk_missing: list[str] = field(default_factory=list)
+    local_score: int | None = None
+    local_level: str = "待研判"
+    level: str = "待研判"
+    urgent: bool = False
+    urgent_reason: str = ""
+    policy: str = ""
+    asset_findings: list[dict[str, Any]] = field(default_factory=list)
+    first_seen: str = ""
+    last_seen: str = ""
+    lifecycle: str = "observed"
+    change_kind: str = ""
+    source_checks: dict[str, dict[str, Any]] = field(default_factory=dict)
+    advisory_scopes: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _instant(value: object) -> str:
@@ -162,6 +192,7 @@ def _reference(source: str, key: str, ident: str) -> tuple[str, str]:
         "cve": f"https://www.cve.org/CVERecord?id={ident}",
         "kev": f"https://www.cisa.gov/known-exploited-vulnerabilities-catalog?search_api_fulltext={ident}",
         "epss": f"https://api.first.org/data/v1/epss?cve={ident}",
+        "redhat": f"https://access.redhat.com/security/cve/{ident}",
     }
     if source == "osv":
         return f"OSV/{key}", "https://osv.dev/vulnerability/" + quote(key, safe="")
@@ -182,6 +213,8 @@ def _collect_values(bulletin: Bulletin, row: Evidence, ref: str) -> None:
     if source in (*_ADVISORIES, "kev"):
         names += ("weaknesses",)
     for name in names:
+        if data.get("identity_conflict") and name in {"versions", "fixes"}:
+            continue
         values: list[str] = getattr(bulletin, name)
         for value in _values(data, name):
             if value not in values:
@@ -206,7 +239,7 @@ def _collect_metrics(bulletin: Bulletin, row: Evidence, ref: str) -> None:
         if data.get("action") == "vendor_mitigations_or_discontinue":
             bulletin.action = "按维护方说明实施缓解措施，缺乏可用缓解措施时停用产品。"
             _cite(bulletin, "action", ref)
-    elif source in _ADVISORIES:
+    elif source in (*_ADVISORIES, "redhat") and not data.get("identity_conflict"):
         vector = data.get("vector")
         vector = vector if isinstance(vector, str) and _VECTOR.fullmatch(vector) else ""
         rating = _number(data.get("cvss"), _MAX_CVSS)
@@ -225,6 +258,74 @@ def _collect_metrics(bulletin: Bulletin, row: Evidence, ref: str) -> None:
             _cite(bulletin, "exploited", ref)
 
 
+def _relations(bulletin: Bulletin, data: dict[str, Any], ref: str, source: str) -> None:
+    for name in ("aliases", "related", "upstream"):
+        target = bulletin.aliases if name == "aliases" else bulletin.related
+        for value in data.get(name, []):
+            if (
+                isinstance(value, str)
+                and _OSV_KEY.fullmatch(value)
+                and value not in target
+            ):
+                target.append(value)
+    if source == "osv" and ref.removeprefix("OSV/") not in bulletin.aliases:
+        bulletin.aliases.append(ref.removeprefix("OSV/"))
+    if data.get("disputed"):
+        bulletin.disputed = True
+        _cite(bulletin, "disputed", ref)
+    bulletin.timeline.append(
+        {
+            "source": ref,
+            "published": _instant(data.get("published")),
+            "modified": _instant(data.get("modified")),
+            "kind": "disclosure"
+            if source == "cve"
+            else "vendor_advisory"
+            if source in {"redhat", "osv"}
+            else "database",
+        }
+    )
+
+
+def _structured(
+    bulletin: Bulletin, data: dict[str, Any], ref: str, source: str
+) -> None:
+    _relations(bulletin, data, ref, source)
+    _shared_scope(bulletin, data, ref)
+    for entry in data.get("remediations", []):
+        if isinstance(entry, dict):
+            bulletin.remediations.append(
+                {**entry, "source": ref, "scope": data.get("identity_conflict", "")}
+            )
+    for entry in data.get("ratings", []):
+        if isinstance(entry, dict):
+            bulletin.ratings.append({**entry, "source": ref})
+    if data.get("severity"):
+        bulletin.ratings.append(
+            {
+                "issuer": data.get("issuer", ref),
+                "severity": data["severity"],
+                "source": ref,
+                "scope": "公告级评级，当前CVE适用性待核查"
+                if data.get("identity_conflict")
+                else "",
+            }
+        )
+    if data.get("record_hash"):
+        bulletin.evidence_hashes[ref] = data["record_hash"]
+    if data.get("identity_conflict"):
+        bulletin.conflicts.append(data["identity_conflict"])
+    for index, link in enumerate(data.get("links", [])):
+        if isinstance(link, dict) and (value := url(link.get("url"))):
+            bulletin.references[f"{ref}/link{index + 1}"] = value
+    assessment.collect(bulletin, data, ref)
+
+
+def _shared_scope(bulletin: Bulletin, data: dict[str, Any], ref: str) -> None:
+    if isinstance(data.get("advisory_scope"), dict):
+        bulletin.advisory_scopes.append({**data["advisory_scope"], "source": ref})
+
+
 def _collect(bulletin: Bulletin, row: Evidence) -> None:
     source, key, data = row
     ref, url = _reference(source, key, bulletin.ident)
@@ -235,13 +336,14 @@ def _collect(bulletin: Bulletin, row: Evidence) -> None:
             _cite(bulletin, "withdrawn", ref)
         return
     bulletin.references[ref] = url
+    _structured(bulletin, data, ref, source)
     if source in ("cve", "nvd") and data.get("withdrawn") is True:
         bulletin.withdrawn = True
         _cite(bulletin, "withdrawn", ref)
-    if source in _ADVISORIES:
+    if source in (*_ADVISORIES, "redhat"):
         published = _instant(data.get("published"))
-        # Prefer registry dates; an OSV package advisory can postdate CVE publication.
-        if published and not bulletin.published:
+        # Database intake and product notices cannot establish first disclosure.
+        if published and not bulletin.published and source == "cve":
             bulletin.published = published
             _cite(bulletin, "published", ref)
         bulletin.modified = max(bulletin.modified, _instant(data.get("modified")))
@@ -250,41 +352,50 @@ def _collect(bulletin: Bulletin, row: Evidence) -> None:
     _collect_metrics(bulletin, row, ref)
 
 
-def _risk(bulletin: Bulletin) -> int:
-    if bulletin.withdrawn:
-        return 0
-    base = round(7 * (bulletin.cvss or 0) + 30 * (bulletin.epss or 0))
-    return max(
-        base,
-        90 if bulletin.kev else 0,
-        URGENT_SCORE
-        if bulletin.exploited or (bulletin.cvss or 0) >= CRITICAL_CVSS
-        else 0,
-    )
-
-
 def aggregate(ident: str, evidence: list[Evidence]) -> Bulletin:
     """Create a stable snapshot. The risk score is a local triage policy, not CVSS."""
     if not (_CVE_ID.fullmatch(ident) or _OSV_KEY.fullmatch(ident)):
         msg = "Invalid advisory ID"
         raise ValueError(msg)
-    priority = ("cve", "nvd", "osv", "kev", "epss")
+    priority = ("cve", "nvd", "osv", "redhat", "kev", "epss")
     active = [
         row
         for row in evidence
-        if row[0] in SOURCES
+        if row[0] in EVIDENCE_SOURCES
         and not row[2].get("removed")
         and (row[0] != "osv" or _OSV_KEY.fullmatch(row[1]))
     ]
     result = Bulletin(ident)
     for row in sorted(active, key=lambda row: (priority.index(row[0]), row[1])):
         _collect(result, row)
-    result.latest_event = max(result.published, result.modified, result.kev_date)
+    result.latest_event = max(
+        result.published,
+        result.modified,
+        result.kev_date,
+        *[event["published"] for event in result.timeline if event["source"] != "EPSS"],
+    )
     category = next(
         (WEAKNESS_NAMES[c] for c in result.weaknesses if c in WEAKNESS_NAMES), ""
     )
     result.title = " ".join([*result.products[:1], category or "漏洞记录"])
-    result.score = _risk(result)
+    if result.affected_components:
+        result.title = "、".join(result.affected_components[:3])
+    rating_versions: dict[str, set[float]] = {}
+    for rating in result.ratings:
+        if rating.get("scope"):
+            continue
+        value = _number(rating.get("score"), _MAX_CVSS)
+        if value is not None:
+            rating_versions.setdefault(str(rating.get("version", "")), set()).add(value)
+    if len(set(result.cvss_ratings.values())) > 1 or any(
+        len(values) > 1 for values in rating_versions.values()
+    ):
+        result.conflicts.append(
+            "不同来源CVSS评级存在差异，最高值仅用于通用危险度下界；产品风险须按厂商适用范围核查。"
+        )
+    if result.disputed:
+        result.conflicts.append("来源标记为有争议；不得仅凭基础评分宣布紧急事件。")
+    risk.assess(result)
     payload = json.dumps(
         {item.name: getattr(result, item.name) for item in fields(result)},
         sort_keys=True,

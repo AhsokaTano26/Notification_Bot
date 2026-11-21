@@ -245,7 +245,7 @@ async def test_osv_full_then_modified_manifest_with_equal_timestamps(
             and fact.key == "ABC-1"
             and fact.data["fixes"] == ["libdemo 2.3"]
         )
-        assert "arbitrary" not in str(fact.data)
+        assert "arbitrary text" in fact.data["descriptions"]
         second = await collect("osv", first[-1].cursor, client, tmp_path)
     assert {f.key for p in second for f in p.facts} == {"ABC-2", "ABC-3"}
     assert second[-1].complete

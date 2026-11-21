@@ -13,7 +13,8 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
-from .models import CRITICAL_CVSS, URGENT_SCORE, WEAKNESS_NAMES
+from .assessment import FIELDS
+from .models import URGENT_SCORE, WEAKNESS_NAMES
 
 if TYPE_CHECKING:
     import sqlite3
@@ -21,7 +22,7 @@ if TYPE_CHECKING:
     from .models import Bulletin
     from .store import Store
 
-_POLICY = "2026-11-v2"
+_POLICY = "2026-11-event-v1"
 _MAX_ITEMS = 3
 _LEASE_SECONDS = 600
 _CALL_SECONDS = 30
@@ -34,6 +35,18 @@ _QUOTA_TABLE = (
     "CREATE TABLE IF NOT EXISTS ai_quota "
     "(period TEXT PRIMARY KEY, used INTEGER NOT NULL)"
 )
+
+
+def notification(item: Bulletin) -> str:
+    """Minimal automatic output requested by the user; no model call needed."""
+    components = item.affected_components or item.products
+    affected = "、".join(components[:3]) or "受影响产品待公告确认"
+    links = [
+        value for key, value in item.references.items() if key in {"CVE", "REDHAT"}
+    ]
+    if not links:
+        links = list(item.references.values())[:2]
+    return "\n".join([item.ident, "涉及：" + affected, *dict.fromkeys(links)])
 
 
 class _References:
@@ -71,25 +84,11 @@ def _listed(item: Bulletin, field: str, refs: _References, fallback: str) -> str
 
 
 def _conditions(item: Bulletin) -> list[str]:
-    # CVSS v2 'Au' and v3/v4 'PR' have different semantics.
-    labels = {
-        "AV:N": "网络可达",
-        "AV:A": "相邻网络可达",
-        "AV:L": "本地访问",
-        "AV:P": "物理接触",
-        "PR:N": "无需既有权限",
-        "PR:L": "已有低权限",
-        "PR:H": "已有高权限",
-        "UI:N": "无需用户交互",
-        "UI:R": "需要用户交互",
-        "UI:P": "需要被动用户交互",
-        "UI:A": "需要主动用户交互",
-        "Au:N": "无需预先认证",
-        "Au:S": "需要一次认证",
-        "Au:M": "需要多次认证",
-        "AT:P": "存在额外部署或运行条件",
-    }
-    return [labels[metric] for metric in item.vector.split("/") if metric in labels]
+    return [
+        entry["text"]
+        for field in ("trigger", "entry", "privileges", "components")
+        for entry in item.technical.get(field, [])
+    ]
 
 
 def _risk_lines(item: Bulletin, refs: _References) -> list[str]:
@@ -103,22 +102,35 @@ def _risk_lines(item: Bulletin, refs: _References) -> list[str]:
         if item.epss is not None
         else "EPSS 暂缺"
     )
-    floor = ""
     if item.kev:
         date = f"（{item.kev_date[:10]} 收录）" if item.kev_date else ""
         exploitation = f"CISA KEV 已确认在野利用{date}{refs.cite('kev')}"
-        floor = "，KEV 保底 90"
     elif item.exploited:
         exploitation = f"来源已确认在野利用{refs.cite('exploited')}"
-        floor = "，确认在野利用保底 85"
     else:
         exploitation = "现有来源尚无在野利用确认"
-    if not floor and (item.cvss or 0) >= CRITICAL_CVSS:
-        floor = "，CVSS 达 9.0 保底 85"
+    low, high = item.score_range
+    generic = (
+        f"{item.generic_score}/100"
+        if item.generic_score is not None
+        else f"待补证据，区间 {low}-{high}/100"
+    )
     return [
         f"{cvss}，{epss}。{exploitation}。",
-        f"本地优先分 {item.score}/100。CVSS 乘 7 加 EPSS 概率值乘 30，"
-        f"取整，缺项计 0{floor}。",
+        f"通用危险度 {generic}；已知指标下界 {item.score}。CVSS*7 + EPSS*30；"
+        "缺项保留未知区间，CVSS9无保底。权威确认利用最低85，KEV最低90。",
+        f"通用等级 {item.level}；本地资产风险 {item.local_level}，"
+        + (
+            f"{item.local_score}/100。"
+            if item.local_score is not None
+            else "未知，缺少经核实的资产适用性或暴露证据。"
+        ),
+        "通知决策　"
+        + (
+            "立即推送：" + item.urgent_reason
+            if item.urgent
+            else "纳入每日快报；未满足明确紧急条件或已抑制。"
+        ),
     ]
 
 
@@ -260,8 +272,8 @@ def _uncertainty(item: Bulletin) -> list[EvidenceCard]:
         caveats.append(EvidenceCard("现有来源未给出受影响版本范围。"))
     if not item.exploited:
         caveats.append(EvidenceCard("现有来源尚未确认在野利用。"))
-    if not item.vector:
-        caveats.append(EvidenceCard("现有来源未给出可解读的访问与权限条件。"))
+    if not _conditions(item):
+        caveats.append(EvidenceCard("具体攻击条件未知；CVSS向量不能替代技术前提核查。"))
     return caveats
 
 
@@ -277,18 +289,14 @@ def _evidence(item: Bulletin) -> Cards:
             for value in getattr(item, field)[:_MAX_CARDS]
         ]
     grouped["mechanism"] = [
-        _weakness_card(item, c) for c in item.weaknesses[:_MAX_CARDS]
-    ]
-    conditions = _conditions(item)
-    grouped["conditions"] = (
-        [
-            _sourced(
-                item, "vector", "、".join(conditions), _source_product(item, "vector")
-            )
-        ]
-        if conditions
-        else []
-    )
+        EvidenceCard(e["text"], (e["source"],))
+        for e in item.technical.get("mechanism", [])[:_MAX_CARDS]
+    ] or [_weakness_card(item, c) for c in item.weaknesses[:_MAX_CARDS]]
+    grouped["conditions"] = [
+        EvidenceCard(e["text"], (e["source"],))
+        for field in ("trigger", "entry", "privileges", "components")
+        for e in item.technical.get(field, [])
+    ][:_MAX_CARDS]
     grouped["risk"] = _risk_cards(item)
     grouped["uncertainty"] = _uncertainty(item)
     return {
@@ -351,6 +359,7 @@ def _render(item: Bulletin, cards: Cards, selected: Selection | None = None) -> 
         head.append(
             f"记录已被来源撤回或拒绝{refs.cite('withdrawn')}。本地优先分 0/100。"
         )
+        head.extend(_required(item, refs))
         return "\n".join([*head, *refs.footer()])
     if item.published:
         head.append(f"公开日期 {item.published[:10]}{refs.cite('published')}")
@@ -365,7 +374,120 @@ def _render(item: Bulletin, cards: Cards, selected: Selection | None = None) -> 
         head.append("处置建议　" + "".join(options[key] for key in selected.priorities))
     elif item.products:
         head.append("处置建议　核对资产及实际运行版本，按维护方公告安排修复并复核。")
+    head.extend(_required(item, refs))
     return "\n".join([*head, *refs.footer()])
+
+
+def _required(item: Bulletin, refs: _References) -> list[str]:
+    """Mandatory evidence survives every AI selection, missing fields and rejection."""
+    lines = [
+        "原始编号　"
+        + "、".join(
+            sorted({item.ident, *[v for v in item.aliases if v.startswith("CVE-")]})
+        ),
+        "关联公告　" + ("、".join(item.aliases) or "尚无已关联公告"),
+        f"首次披露　{item.published or '未知，数据库公告时间不等于漏洞首次披露'}",
+        f"本地首次发现　{item.first_seen or '尚未持久化'}；"
+        f"最近变更发现　{item.last_seen or '未知'}",
+        f"生命周期　{item.lifecycle}；事件类型　{item.change_kind or '尚未分类'}",
+    ]
+    lines.extend(
+        f"来源时间　{event['source']}{refs.mark(event['source'])} · {event['kind']} · "
+        f"发布 {event['published'] or '未知'} · 更新 {event['modified'] or '未知'}"
+        for event in item.timeline
+    )
+    for field, label in FIELDS.items():
+        entries = item.technical.get(field, [])
+        # Prefer concise derived analysis but keep its evidence and uncertainty.
+        visible = sorted(entries, key=lambda e: e["basis"] == "来源原文")[:2]
+        values = [
+            e["text"][:1100]
+            + f"（{e['basis']}，可信度{e['confidence']}）"
+            + refs.mark(e["source"])
+            for e in visible
+        ]
+        lines.append(label + "　" + ("；".join(values) or "未知，现有来源未明确说明"))
+    lines.extend(
+        f"关联公告范围　{scope['id']} 同时关联 {scope['cve_count']} 个CVE；"
+        f"修复矩阵含 {scope['remediation_count']} 项，当前CVE适用性待核查。"
+        + refs.mark(scope["source"])
+        for scope in item.advisory_scopes
+    )
+    lines.append(
+        "受影响范围　" + _listed(item, "versions", refs, "未知，需按产品及发行版核查")
+    )
+    kinds = {
+        "upstream_release": "上游修复版本",
+        "upstream_commit": "上游修复提交",
+        "distribution_package": "发行版修复软件包",
+        "container_image": "容器镜像修复状态",
+    }
+    for kind, label in kinds.items():
+        values = []
+        for entry in item.remediations:
+            if entry.get("kind") != kind:
+                continue
+            parts = [
+                str(entry[k])
+                for k in (
+                    "product",
+                    "ecosystem",
+                    "package",
+                    "version",
+                    "branch",
+                    "advisory",
+                    "url",
+                    "status",
+                    "qualifiers",
+                    "scope",
+                )
+                if entry.get(k)
+            ]
+            values.append(" · ".join(parts) + refs.mark(entry["source"]))
+        lines.append(
+            label + "　" + ("；".join(values) or "未知；不可由其他类别版本推定已修复")
+        )
+    lines.append(
+        "来源评级　"
+        + (
+            "；".join(
+                f"{e.get('issuer', e['source'])} {e.get('score', '')} "
+                f"{e.get('severity', '')} {e.get('version', '')} {e.get('status', '')}"
+                + (f"（{e['scope']}）" if e.get("scope") else "")
+                + refs.mark(e["source"])
+                for e in item.ratings
+            )
+            or "未知"
+        )
+    )
+    lines.append(
+        "证据冲突　"
+        + ("；".join(item.conflicts) or "未发现已收集证据的显式冲突；不代表资料完整")
+    )
+    if item.asset_findings:
+        lines.append("资产证据　" + json.dumps(item.asset_findings, ensure_ascii=False))
+    for source in ("cve", "nvd", "osv", "kev", "epss", "redhat"):
+        status = item.source_checks.get(source)
+        lines.append(
+            f"交叉核查 {source.upper()}　"
+            + (
+                json.dumps(status, ensure_ascii=False)
+                if status
+                else "未核查或未获得记录；不可推断安全/未利用"
+            )
+        )
+    lines.append(
+        "证据可信度　官方结构化记录可追溯；描述推断为中等，缺项为未知；"
+        "关联引用未经下载验证不视为已复核补丁。"
+    )
+    if item.evidence_hashes:
+        lines.append(
+            "证据摘要　"
+            + "；".join(f"{key}:{value}" for key, value in item.evidence_hashes.items())
+        )
+    for name in item.references:
+        refs.mark(name)
+    return lines
 
 
 async def _select(
@@ -428,7 +550,19 @@ async def _select(
 
 
 def _cache_key(item: Bulletin, model: str) -> str:
-    fields = json.dumps([_POLICY, model, item.ident, item.fingerprint])
+    fields = json.dumps(
+        [
+            _POLICY,
+            model,
+            item.ident,
+            item.fingerprint,
+            item.source_checks,
+            item.lifecycle,
+            item.urgent,
+            item.local_level,
+        ],
+        sort_keys=True,
+    )
     return hashlib.sha256(fields.encode()).hexdigest()
 
 
@@ -488,6 +622,8 @@ class Reporter:
         return True, ""
 
     async def report(self, bulletin: Bulletin) -> str:
+        if bulletin.advisory_scopes:
+            await self._matrices(bulletin)
         cards = _evidence(bulletin)
         local = _render(bulletin, cards)
         options = _focus(bulletin)
@@ -523,3 +659,19 @@ class Reporter:
             _LOG.warning("CVE analyst unavailable (%s)", type(exc).__name__)
             return local
         return report
+
+    async def _matrices(self, bulletin: Bulletin) -> None:
+        """Hydrate bounded matrix excerpts only for an explicit detail request."""
+        scopes = {scope["id"]: scope for scope in bulletin.advisory_scopes}
+        for record in await self.store.advisory_evidence(bulletin.ident):
+            scope = scopes.get(record["key"])
+            if scope is None:
+                continue
+            for entry in record["data"].get("remediations", [])[:8]:
+                value = {
+                    **entry,
+                    "source": scope["source"],
+                    "scope": "公告级修复矩阵摘录，当前CVE适用性待核查；完整矩阵见来源",
+                }
+                if value not in bulletin.remediations:
+                    bulletin.remediations.append(value)

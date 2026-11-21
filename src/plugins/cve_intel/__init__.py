@@ -83,7 +83,7 @@ async def handle_cve(
         )
         return
     text = arguments.extract_plain_text().strip()
-    manage = text.lower().split(maxsplit=1)[:1] == ["sub"]
+    manage = text.lower().split(maxsplit=1)[:1] in (["sub"], ["state"], ["suppress"])
     admin = await is_database_superuser(event) if manage else False
     group = event.group_openid if isinstance(event, GroupMessageCreateEvent) else ""
     try:

@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
-from .models import URGENT_SCORE
+from .models import _CVE_ID
 
 if TYPE_CHECKING:
     from sqlite3 import Connection, Row
@@ -53,6 +53,9 @@ MATCH = """
    lower(b.id || ' ' || b.title || ' ' || b.products || ' ' || b.vendors),
    lower(k.value))>0))
 """
+URGENT = """EXISTS (SELECT 1 FROM assessments a JOIN incidents i ON a.id=i.id
+ WHERE a.id=b.id AND a.urgent=1 AND i.state NOT IN ('mitigated','resolved','withdrawn')
+ AND i.suppressed_until<=:observed)"""
 
 
 @dataclass(frozen=True)
@@ -97,6 +100,34 @@ def _setting(action: str, value: str) -> str | int:
 def _enqueue(
     db: Connection, sub: Row, token: str, *, body: str = "", ident: str = ""
 ) -> None:
+    if ident:
+        assessment = db.execute(
+            "SELECT level,reason FROM assessments WHERE id=?", (ident,)
+        ).fetchone()
+        level = assessment["level"] if assessment else "P1"
+        if (
+            level != "P0"
+            and db.execute(
+                "SELECT 1 FROM alert_receipts WHERE bot=? AND grp"
+                "=? AND id=? AND level='P0'",
+                (sub["bot"], sub["grp"], ident),
+            ).fetchone()
+        ):
+            return
+        # Reserve before sending; an ambiguous transport result must keep this
+        # receipt, including across restarts and late identity merges.
+        reserved = db.execute(
+            "INSERT OR IGNORE INTO alert_receipts VALUES(?,?,?,?,?)",
+            (
+                sub["bot"],
+                sub["grp"],
+                ident,
+                level,
+                assessment["reason"] if assessment else "legacy",
+            ),
+        )
+        if not reserved.rowcount:
+            return
     db.execute(
         """INSERT INTO deliveries(bot,grp,token,ident,body)
         SELECT :bot,:grp,:token,:ident,:body WHERE NOT EXISTS (
@@ -114,7 +145,12 @@ def _summary(rows: list[Row], heading: str) -> str:
     displayed = 0
     length = len(lines[0])
     for row in rows:
-        line = f"{row['id']} · {row['score']} 分 · {row['title'][:48]}"
+        link = (
+            f"https://www.cve.org/CVERecord?id={row['id']}"
+            if _CVE_ID.fullmatch(row["id"])
+            else f"https://osv.dev/vulnerability/{row['id']}"
+        )
+        line = f"{row['id']} · {row['title'][:48]}\n{link}"
         if length + len(line) > SUMMARY_TEXT_LIMIT:
             break
         lines.append(line)
@@ -134,12 +170,20 @@ def _bootstrap(db: Connection, sub: Row, now: datetime) -> None:
         .astimezone(UTC)
         .isoformat(timespec="microseconds"),
         until=now.astimezone(UTC).isoformat(timespec="microseconds"),
-        urgent=URGENT_SCORE,
+        observed=now.astimezone(UTC).isoformat(timespec="microseconds"),
     )
     db.execute(
         f"""INSERT OR IGNORE INTO summary_members
         SELECT :bot,:grp,'welcome',b.id FROM bulletins b WHERE {MATCH}
-        AND b.score>=:urgent AND b.bootstrap_date BETWEEN :since AND :until""",
+        AND {URGENT} AND b.bootstrap_date BETWEEN :since AND :until""",
+        params,
+    )
+    db.execute(
+        "INSERT OR IGNORE INTO alert_receipts SELECT m.bo"
+        "t,m.grp,m.id,a.level,'bootstrap summary' FROM su"
+        "mmary_members m JOIN assessments a ON a.id=m.id "
+        "WHERE m.bot=:bot AND m.grp=:grp AND m.token='wel"
+        "come'",
         params,
     )
     _enqueue(db, sub, "welcome", body="近 7 天重大漏洞摘要")
@@ -149,23 +193,30 @@ def _bootstrap(db: Connection, sub: Row, now: datetime) -> None:
     )
 
 
-def _consume(db: Connection, sub: Row) -> bool:
+def _consume(db: Connection, sub: Row, now: datetime) -> bool:
     key = (sub["bot"], sub["grp"])
     rows = db.execute(
         f"""SELECT e.seq,e.id,e.previous,e.score AS event_score,
-        CASE WHEN {MATCH} THEN b.score END score
+        CASE WHEN {MATCH} THEN b.score END score, {URGENT} urgent
         FROM events e LEFT JOIN bulletins b ON e.id=b.id
         WHERE e.seq>:cursor ORDER BY e.seq LIMIT :n""",
-        dict(sub, n=BATCH),
+        dict(
+            sub,
+            n=BATCH,
+            observed=now.astimezone(UTC).isoformat(timespec="microseconds"),
+        ),
     ).fetchall()
     for row in rows:
         ident, score = row["id"], row["score"]
-        if score is None or score >= URGENT_SCORE:
+        if score is None or row["urgent"]:
             db.execute(
                 "DELETE FROM digest_items WHERE bot=? AND grp=? AND id=?", (*key, ident)
             )
-            if score is not None and row["event_score"] > row["previous"]:
-                _enqueue(db, sub, f"urgent/{ident}", ident=ident)
+            if score is not None:
+                level = db.execute(
+                    "SELECT level FROM assessments WHERE id=?", (ident,)
+                ).fetchone()[0]
+                _enqueue(db, sub, f"urgent/{ident}/{level}", ident=ident)
         else:
             db.execute(
                 "INSERT OR IGNORE INTO digest_items VALUES(?,?,?)", (*key, ident)
@@ -178,6 +229,28 @@ def _consume(db: Connection, sub: Row) -> bool:
     return len(rows) < BATCH
 
 
+def _emergencies(db: Connection, sub: Row, now: datetime) -> None:
+    """Recheck live controls so suppression expiry needs no feed revision."""
+    rows = db.execute(
+        f"""SELECT b.id,a.level FROM assessments a JOIN bulletins b ON a.id=b.id
+        WHERE a.urgent=1 AND {URGENT} AND {MATCH}
+        AND EXISTS(SELECT 1 FROM events e WHERE e.id=b.id AND e.seq>:since_seq)
+        AND NOT EXISTS(SELECT 1 FROM alert_receipts r WHERE r.bot=:bot AND r.grp=:grp
+          AND r.id=b.id AND (r.level=a.level OR r.level='P0')) LIMIT :n""",
+        dict(
+            sub,
+            observed=now.astimezone(UTC).isoformat(timespec="microseconds"),
+            n=BATCH,
+        ),
+    ).fetchall()
+    for row in rows:
+        _enqueue(db, sub, f"urgent/{row['id']}/{row['level']}", ident=row["id"])
+        db.execute(
+            "DELETE FROM digest_items WHERE bot=? AND grp=? AND id=?",
+            (sub["bot"], sub["grp"], row["id"]),
+        )
+
+
 def _daily(db: Connection, sub: Row, local: datetime) -> None:
     day = local.date().isoformat()
     if local.strftime("%H:%M") < sub["time"] or day <= sub["last_day"]:
@@ -186,8 +259,12 @@ def _daily(db: Connection, sub: Row, local: datetime) -> None:
     added = db.execute(
         f"""INSERT OR IGNORE INTO summary_members
         SELECT :bot,:grp,:token,b.id FROM digest_items d JOIN bulletins b ON d.id=b.id
-        WHERE d.bot=:bot AND d.grp=:grp AND {MATCH} AND b.score<:urgent""",
-        dict(sub, token=token, urgent=URGENT_SCORE),
+        WHERE d.bot=:bot AND d.grp=:grp AND {MATCH} AND NOT {URGENT}""",
+        dict(
+            sub,
+            token=token,
+            observed=local.astimezone(UTC).isoformat(timespec="microseconds"),
+        ),
     ).rowcount
     if added:
         _enqueue(db, sub, token, body=f"{day} 漏洞日报")
@@ -204,13 +281,18 @@ def _queued_summary(db: Connection, row: Row) -> str:
     if sub is None:
         return ""
     welcome = row["token"] == "welcome"
-    threshold = "b.score>=:urgent" if welcome else "b.score<:urgent"
+    threshold = URGENT if welcome else f"NOT {URGENT}"
     rows = db.execute(
         f"""SELECT b.id,b.score,b.title,count(*) OVER() total
         FROM summary_members m JOIN bulletins b ON b.id=m.id
         WHERE m.bot=:bot AND m.grp=:grp AND m.token=:token AND {threshold} AND {MATCH}
         ORDER BY b.score DESC,b.bootstrap_date DESC,b.id LIMIT :n""",
-        dict(sub, token=row["token"], urgent=URGENT_SCORE, n=SUMMARY_LIMIT),
+        dict(
+            sub,
+            token=row["token"],
+            observed=datetime.now(UTC).isoformat(timespec="microseconds"),
+            n=SUMMARY_LIMIT,
+        ),
     ).fetchall()
     return _summary(rows, row["body"]) if rows or welcome else ""
 
@@ -224,6 +306,26 @@ class Notifications:
         def create(db: Connection) -> None:
             for sql in SCHEMA:
                 db.execute(sql)
+            if "since_seq" not in {
+                row[1] for row in db.execute("PRAGMA table_info(subscriptions)")
+            }:
+                db.execute(
+                    "ALTER TABLE subscriptions ADD COLUMN since_seq I"
+                    "NTEGER NOT NULL DEFAULT 0"
+                )
+                db.execute("UPDATE subscriptions SET since_seq=cursor")
+            db.execute("CREATE INDEX IF NOT EXISTS event_identity ON events(id,seq)")
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS urgent_assessments ON"
+                " assessments(urgent,id)"
+            )
+            # Existing pending/sent/unknown urgent jobs already consumed their
+            # ordinary alert entitlement before this policy migration.
+            db.execute(
+                "INSERT OR IGNORE INTO alert_receipts SELECT bot,"
+                "grp,ident,'P1','legacy delivery' FROM deliveries"
+                " WHERE ident!='' AND state!='cancelled'"
+            )
 
         await self.store.run(create, write=True)
 
@@ -233,10 +335,13 @@ class Notifications:
         def edit(db: Connection) -> str:
             if action == "on":
                 db.execute(
-                    """INSERT INTO subscriptions(bot,grp,cursor)
-                    SELECT ?,?,COALESCE(MAX(seq),0) FROM events WHERE true
+                    """INSERT INTO subscriptions(bot,grp,cursor,since_seq)
+                    SELECT ?,?,COALESCE(MAX(seq),0),COALESCE(MAX(seq),0)
+                    FROM events WHERE true
                     ON CONFLICT(bot,grp) DO UPDATE SET active=1,cursor=
-                    CASE WHEN active=1 THEN cursor ELSE excluded.cursor END""",
+                    CASE WHEN active=1 THEN cursor ELSE excluded.cursor END,
+                    since_seq=CASE WHEN active=1 THEN since_seq
+                                   ELSE excluded.since_seq END""",
                     key,
                 )
                 return "本群已订阅 CVE 情报。"
@@ -289,12 +394,18 @@ class Notifications:
                 "SELECT value FROM meta WHERE key='initialized_at'"
             ).fetchone():
                 return
+            rebuilding = db.execute(
+                "SELECT 1 FROM meta WHERE key='policy_rebuild'"
+            ).fetchone()
             for sub in db.execute(
                 "SELECT * FROM subscriptions WHERE active=1"
             ).fetchall():
                 if not sub["welcomed"]:
+                    if rebuilding:
+                        continue
                     _bootstrap(db, sub, now)
-                if _consume(db, sub):
+                if _consume(db, sub, now):
+                    _emergencies(db, sub, now)
                     _daily(db, sub, now.astimezone(self.zone))
 
         await self.store.run(plan, write=True)
@@ -345,11 +456,27 @@ class Notifications:
             state = "pending" if job.tries < MAX_ATTEMPTS else "failed"
 
         def settle(db: Connection) -> None:
+            prior = db.execute(
+                "SELECT bot,grp,ident,token,state FROM deliveries WHERE row_id=?",
+                (job.row_id,),
+            ).fetchone()
             db.execute(
                 "UPDATE deliveries SET state=?,available=? "
                 "WHERE row_id=? AND state IN ('preparing','sending')",
                 (state, now.timestamp() + delay, job.row_id),
             )
+            if (
+                prior
+                and prior["ident"]
+                and state == "cancelled"
+                and prior["state"] == "preparing"
+            ):
+                level = "P0" if prior["token"].endswith("/P0") else "P1"
+                db.execute(
+                    "DELETE FROM alert_receipts WHERE bot=? AND grp=? "
+                    "AND id=? AND level=?",
+                    (prior["bot"], prior["grp"], prior["ident"], level),
+                )
             if state != "pending" and not job.ident:
                 db.execute(
                     "DELETE FROM summary_members WHERE (bot,grp,token) IN "
@@ -360,6 +487,11 @@ class Notifications:
         await self.store.run(settle, write=True)
 
     async def eligible(self, bot: str, job: Job) -> bool:
+        if job.ident:
+            item = await self.store.lookup(job.ident)
+            if item is None or not item.urgent:
+                return False
+
         def matches(db: Connection) -> bool:
             sub = db.execute(
                 "SELECT * FROM subscriptions WHERE active=1 AND bot=? AND grp=?",
@@ -369,9 +501,13 @@ class Notifications:
                 return bool(sub)
             return bool(
                 db.execute(
-                    f"SELECT 1 FROM bulletins b WHERE b.id=:id AND b.score>=:urgent "
+                    f"SELECT 1 FROM bulletins b WHERE b.id=:id AND {URGENT} "
                     f"AND {MATCH}",
-                    dict(sub, id=job.ident, urgent=URGENT_SCORE),
+                    dict(
+                        sub,
+                        id=job.ident,
+                        observed=datetime.now(UTC).isoformat(timespec="microseconds"),
+                    ),
                 ).fetchone()
             )
 

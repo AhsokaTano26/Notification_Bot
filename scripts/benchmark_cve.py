@@ -23,7 +23,7 @@ def load_modules(name: str, revision: str | None) -> types.ModuleType:
     package = types.ModuleType(name)
     package.__path__ = [str(MODULES)]
     sys.modules[name] = package
-    for module_name in ("models", "feeds", "store"):
+    for module_name in ("models", "feed_records", "feeds", "store", "delivery"):
         path = MODULES / f"{module_name}.py"
         if revision is None:
             source = path.read_text()
@@ -116,6 +116,7 @@ def aggregation(package: types.ModuleType) -> dict[str, Any]:
     return {
         "median_cpu_ms": statistics.median(samples),
         "fingerprint": item.fingerprint,
+        "projection": [item.ident, item.score, item.products, item.versions],
     }
 
 
@@ -223,7 +224,7 @@ def main() -> None:
         path = Path(directory)
         make_archive(path / "osv.zip", args.records)
         results = []
-        fingerprints = []
+        projections = []
         for label, package in (("previous", previous), ("current", current)):
             result = recovery(
                 package, path / "osv.zip", args.records, optimized=label == "current"
@@ -236,7 +237,7 @@ def main() -> None:
                 **result,
             )
             aggregated = aggregation(package)
-            fingerprints.append(aggregated["fingerprint"])
+            projections.append(aggregated["projection"])
             emit(
                 benchmark="aggregation",
                 variant=label,
@@ -244,7 +245,8 @@ def main() -> None:
                 **aggregated,
             )
         assert results[0]["last_ident"] == results[1]["last_ident"]
-        assert fingerprints[0] == fingerprints[1]
+        # Evidence/policy schema upgrades intentionally change the full fingerprint.
+        assert projections[0] == projections[1]
         import asyncio
 
         asyncio.run(database(current, previous, path / "intel.sqlite3", args.rows))

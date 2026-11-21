@@ -26,6 +26,9 @@ HELP = """漏洞情报
 /cve sub keyword 关键词1,关键词2
 /cve sub vendor 厂商1,厂商2
 /cve sub time 18:00　日报时间
+/cve state 编号 monitoring 原因　设置事件状态
+/cve suppress 编号 24 原因　抑制紧急推送24小时（0取消）
+状态支持 observed/triaged/monitoring/mitigated/resolved/withdrawn。
 用 - 清空过滤条件。"""
 
 
@@ -88,6 +91,25 @@ async def _history(service: Service, value: str) -> str:
 
 MAX_QUERY = 128
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:+-]{2,159}")
+CONTROL_ARGUMENTS = 3
+
+
+async def _control(service: Service, cmd: str, value: str, *, admin: bool) -> str:
+    if not admin:
+        return "仅机器人超级管理员可管理漏洞事件。"
+    args = value.split(maxsplit=2)
+    if len(args) != CONTROL_ARGUMENTS or not IDENTIFIER.fullmatch(args[0]):
+        return HELP
+    try:
+        if cmd == "suppress":
+            await service.store.transition(
+                args[0], "monitoring", args[2], suppress_hours=int(args[1])
+            )
+        else:
+            await service.store.transition(args[0], args[1], args[2])
+    except ValueError as exc:
+        return str(exc)
+    return "已更新漏洞事件，变更原因已记录。"
 
 
 async def command(  # noqa: PLR0911 -- independent user commands
@@ -97,6 +119,8 @@ async def command(  # noqa: PLR0911 -- independent user commands
     cmd = parts[0].lower() if parts else ""
     value = parts[1].strip() if len(parts) > 1 else ""
     match cmd:
+        case "state" | "suppress":
+            return await _control(service, cmd, value, admin=admin)
         case "sub":
             return await _subscription(service, value, bot, group, admin=admin)
         case "stats":

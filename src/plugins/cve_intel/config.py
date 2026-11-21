@@ -18,6 +18,7 @@ class Config(BaseModel):
     cve_ai_monthly_limit: int = Field(default=100, ge=0, le=100000)
     cve_epss_history_days: int = Field(default=30, ge=1, le=3650)
     cve_poll_minutes: int = Field(default=15, ge=5, le=1440)
+    cve_asset_file: Path | None = None
 
     @field_validator("cve_timezone")
     @classmethod

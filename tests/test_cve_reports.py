@@ -104,12 +104,16 @@ def test_osv_vector_without_numeric_score_keeps_conditions() -> None:
     assert bulletin.vector.endswith("PR:L/UI:R")
 
 
-def test_critical_score_without_epss_is_urgent_and_chinese_keyword_searchable() -> None:
+def test_critical_score_without_epss_is_not_urgent_and_chinese_keyword_searchable() -> (
+    None
+):
     bulletin = aggregate(
         IDENT,
         [("nvd", IDENT, {"products": ["Demo"], "weaknesses": ["CWE-89"], "cvss": 9.0})],
     )
-    assert bulletin.score == 85
+    assert bulletin.score == 63
+    assert not bulletin.urgent
+    assert bulletin.local_score is None
     assert "Demo" in bulletin.title and "注入" in bulletin.title
 
 
@@ -125,6 +129,10 @@ def _example(ident: str = IDENT, cvss: float = 9.1) -> Bulletin:
                     "weaknesses": ["CWE-89"],
                     "cvss": cvss,
                     "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R",
+                    "descriptions": [
+                        "Exploitation requires a low-privilege account an"
+                        "d user interaction."
+                    ],
                 },
             ),
             (
@@ -160,7 +168,8 @@ async def test_local_report_contains_cited_fixes_conditions_and_known_unknowns(
     reporter = _reporter(tmp_path / "ai.db", key="")
     await reporter.initialize()
     text = await reporter.report(_example())
-    assert "SQL 注入" in text and "低权限" in text and "用户交互" in text
+    assert "SQL 注入" in text and "low-privilege account" in text
+    assert "user interaction" in text
     assert "Demo >=1.0, <2.0" in text and "Demo 2.0" in text
     assert "https://osv.dev/vulnerability/GHSA-example" in text
     assert "forged.invalid" not in text
@@ -180,9 +189,9 @@ async def test_cache_is_model_and_evidence_specific_across_restarts(
     assert await _reporter(path).report(_example()) == report
     assert predict.await_count == 1
     await first.report(_example(cvss=5))
-    assert [call.args[1] for call in predict.await_args_list] == ["advanced", "normal"]
+    assert [call.args[1] for call in predict.await_args_list] == ["normal", "normal"]
     changed = _reporter(path)
-    changed.advanced_model = "new-model"
+    changed.model = "new-model"
     await changed.report(_example())
     assert predict.await_count == 3
 

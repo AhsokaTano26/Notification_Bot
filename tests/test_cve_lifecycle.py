@@ -65,7 +65,7 @@ async def exercise_subscription_permissions(
     assert messages[-1][1] == "仅机器人超级管理员可管理本群订阅。"
 
 
-async def test_startup_dispatch_and_shutdown(
+async def test_startup_dispatch_and_shutdown(  # noqa: PLR0915 -- integrated lifecycle
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, settings_store: SettingsStore
 ) -> None:
     start_import = asyncio.Event()
@@ -93,6 +93,14 @@ async def test_startup_dispatch_and_shutdown(
                         "products": ["Widget"],
                         "published": datetime.now(UTC).isoformat(),
                     },
+                )
+            ]
+        elif source == "kev":
+            facts = [
+                Fact(
+                    IDENT,
+                    IDENT,
+                    {"kev": True, "kev_date": datetime.now(UTC).isoformat()},
                 )
             ]
         yield Page(facts, {"done": True}, complete=True)
