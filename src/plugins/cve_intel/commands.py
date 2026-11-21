@@ -9,7 +9,9 @@ from typing import TYPE_CHECKING
 from .models import SOURCES
 
 if TYPE_CHECKING:
-    from .models import Bulletin
+    from collections.abc import Sequence
+
+    from .models import Bulletin, Listing
     from .service import Service
 
 HELP = """漏洞情报
@@ -27,7 +29,7 @@ HELP = """漏洞情报
 用 - 清空过滤条件。"""
 
 
-def _listing(items: list[Bulletin], heading: str) -> str:
+def _listing(items: Sequence[Bulletin | Listing], heading: str) -> str:
     if not items:
         return f"{heading}：本地已同步记录中暂无匹配项。"
     lines = [f"{heading}（最多 10 条）"]

@@ -251,6 +251,77 @@ async def test_osv_full_then_modified_manifest_with_equal_timestamps(
     assert second[-1].complete
 
 
+@pytest.mark.parametrize("bad_id", ["SUSE-SU-403 Forbidden-1", "invalid/id", None])
+async def test_osv_snapshot_skips_invalid_id_and_resumes_by_member_count(
+    tmp_path: Path, bad_id: str | None
+) -> None:
+    from nonebot import logger
+
+    from src.plugins.cve_intel.feed_http import download
+
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as files:
+        files.writestr("ABC-1.json", json.dumps({"id": "ABC-1"}))
+        files.writestr("broken.json", json.dumps({"id": bad_id, "aliases": [CVE_ID]}))
+        files.writestr("ABC-2.json", json.dumps({"id": "ABC-2"}))
+
+    def serve(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=archive.getvalue())
+
+    messages: list[str] = []
+    handler = logger.add(lambda message: messages.append(str(message)))
+    try:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
+            key, _ = await download(
+                client, "https://example.invalid/all.zip", tmp_path / "osv"
+            )
+            cursor = {
+                "archive": key,
+                "snapshot_id": key,
+                "watermark": "2025-02-01T00:00:00.000000+00:00",
+                "offset": 1,
+            }
+            fetched = await collect("osv", cursor, client, tmp_path)
+            replay = await collect("osv", fetched[0].cursor, client, tmp_path)
+    finally:
+        logger.remove(handler)
+
+    assert [f.key for page in fetched for f in page.facts] == ["ABC-2"]
+    assert fetched[0].cursor["offset"] == 3  # noqa: PLR2004 -- includes rejected member
+    assert fetched[-1].complete and replay[-1].complete
+    assert not any(page.facts for page in replay)
+    output = "\n".join(messages)
+    assert "broken.json" in output and repr(bad_id) in output
+
+
+@pytest.mark.parametrize("with_valid_record", [True, False])
+async def test_osv_invalid_manifest_id_advances_watermark_without_fetching(
+    tmp_path: Path, *, with_valid_record: bool
+) -> None:
+    requested = []
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("modified_id.csv"):
+            rows = "2025-02-03T00:00:00Z,SUSE/SUSE-SU-403 Forbidden-1\n"
+            if with_valid_record:
+                rows += "2025-02-02T00:00:00Z,PyPI/ABC-2\n"
+            return httpx.Response(200, text=rows)
+        requested.append(request.url.path)
+        assert request.url.path == "/osv-vulnerabilities/PyPI/ABC-2.json"
+        return httpx.Response(200, json={"id": "ABC-2"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
+        fetched = await collect(
+            "osv", {"since": "2025-02-01T00:00:00.000000+00:00"}, client, tmp_path
+        )
+    assert [f.key for page in fetched for f in page.facts] == (
+        ["ABC-2"] if with_valid_record else []
+    )
+    assert len(requested) == int(with_valid_record)
+    assert fetched[-1].complete
+    assert fetched[-1].cursor["since"] == "2025-02-03T00:00:00.000000+00:00"
+
+
 async def test_resume_interrupted_archive_download_at_verified_byte(
     tmp_path: Path,
 ) -> None:

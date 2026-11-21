@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="400mm" height="265mm" viewBox="0 0 400 265">
+<defs>
+<marker markerWidth="2.4" markerHeight="2.4" viewBox="-2 -1 2 2" orient="auto" id="arrow-3569d4" markerUnits="userSpaceOnUse" refX="0.0" refY="0.0">
+<path d="M-2,-1 L0,0 L-2,1 Z" fill="#3569D4" />
+</marker>
+<marker markerWidth="2.4" markerHeight="2.4" viewBox="-2 -1 2 2" orient="auto" id="arrow-147a6c" markerUnits="userSpaceOnUse" refX="0.0" refY="0.0">
+<path d="M-2,-1 L0,0 L-2,1 Z" fill="#147A6C" />
+</marker>
+</defs>
+<rect x="0" y="0" width="400" height="265" fill="#F8FAFC" />
+<g id="layer-background">
+<rect x="12" y="230" width="376" height="20" rx="3" fill="#FFFFFF" stroke="#C7D3E0" stroke-width="0.3" />
+</g>
+<g id="layer-connectors">
+<path d="M 84.000 87.000 L 112.000 74.500" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 84.000 87.000 L 95.300 87.000 Q 97.000 87.000 97.000 88.700 L 97.000 163.800 Q 97.000 165.500 98.700 165.500 L 112.000 165.500" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 84.000 157.000 L 101.300 157.000 Q 103.000 157.000 103.000 155.300 L 103.000 118.200 Q 103.000 116.500 104.700 116.500 L 112.000 116.500" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 186.000 74.500 L 198.300 74.500 Q 200.000 74.500 200.000 76.200 L 200.000 102.800 Q 200.000 104.500 201.700 104.500 L 215.000 104.500" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 186.000 116.500 L 203.300 116.500 Q 205.000 116.500 205.000 114.800 L 205.000 106.200 Q 205.000 104.500 206.700 104.500 L 215.000 104.500" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 186.000 165.500 L 215.000 174.500" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 283.000 104.500 L 297.300 104.500 Q 299.000 104.500 299.000 102.800 L 299.000 75.200 Q 299.000 73.500 300.700 73.500 L 318.000 73.500" stroke="#147A6C" stroke-width="0.48" fill="none" marker-end="url(#arrow-147a6c)" />
+<path d="M 283.000 104.500 L 297.300 104.500 Q 299.000 104.500 299.000 106.200 L 299.000 111.800 Q 299.000 113.500 300.700 113.500 L 318.000 113.500" stroke="#147A6C" stroke-width="0.48" fill="none" marker-end="url(#arrow-147a6c)" />
+<path d="M 283.000 104.500 L 297.300 104.500 Q 299.000 104.500 299.000 106.200 L 299.000 151.800 Q 299.000 153.500 300.700 153.500 L 318.000 153.500" stroke="#147A6C" stroke-width="0.48" fill="none" marker-end="url(#arrow-147a6c)" />
+<path d="M 283.000 174.500 L 297.300 174.500 Q 299.000 174.500 299.000 176.200 L 299.000 203.800 Q 299.000 205.500 300.700 205.500 L 318.000 205.500" stroke="#147A6C" stroke-width="0.48" fill="none" marker-end="url(#arrow-147a6c)" />
+</g>
+<g id="layer-nodes">
+<g>
+<rect x="16" y="70" width="68" height="34" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="50.0" y="87.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="16" y="140" width="68" height="34" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="50.0" y="157.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="112" y="62" width="74" height="25" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="149.0" y="74.5" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="112" y="104" width="74" height="25" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="149.0" y="116.5" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="112" y="153" width="74" height="25" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="149.0" y="165.5" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="215" y="83" width="68" height="43" rx="2" ry="2" fill="#EAF6F2" stroke="#147A6C" stroke-width="0.4" />
+<text x="249.0" y="104.5" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#147A6C"></text>
+</g>
+<g>
+<rect x="215" y="153" width="68" height="43" rx="2" ry="2" fill="#EAF6F2" stroke="#147A6C" stroke-width="0.4" />
+<text x="249.0" y="174.5" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#147A6C"></text>
+</g>
+<g>
+<rect x="318" y="61" width="66" height="25" rx="2" ry="2" fill="#EAF6F2" stroke="#147A6C" stroke-width="0.4" />
+<text x="351.0" y="73.5" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#147A6C"></text>
+</g>
+<g>
+<rect x="318" y="101" width="66" height="25" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="351.0" y="113.5" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="318" y="141" width="66" height="25" rx="2" ry="2" fill="#F0F3F6" stroke="#697586" stroke-width="0.4" />
+<text x="351.0" y="153.5" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#697586"></text>
+</g>
+<g>
+<rect x="318" y="192" width="66" height="27" rx="2" ry="2" fill="#F0F3F6" stroke="#697586" stroke-width="0.4" />
+<text x="351.0" y="205.5" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#697586"></text>
+</g>
+</g>
+<g id="layer-labels">
+<g>
+<rect x="15.75" y="9.587" width="39.04097222222222" height="3.913" fill="none" stroke="none" />
+<text x="35.27048611111111" y="12" font-size="3.3513888888888888" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">NOTIFICATION BOT  /  04</text>
+</g>
+<g>
+<rect x="15.75" y="19.412" width="163.48333333333332" height="7.087999999999999" fill="none" stroke="none" />
+<text x="97.49166666666666" y="25" font-size="7.76111111111111" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="#18324F" stroke-width="0.035" paint-order="stroke">持久化结构：回执、授权、目标与分页如何关联</text>
+</g>
+<g>
+<rect x="15.75" y="31.333000000000002" width="156.075" height="4.167" fill="none" stroke="none" />
+<text x="93.7875" y="34" font-size="3.7041666666666666" font-family="SimSun" fill="#596B80" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">示例：两份 Cloudflare 回执命中同一事件；重复目标复用投递流，各自保存授权与撤销结果。</text>
+</g>
+<g>
+<rect x="15.75" y="256.714" width="76.69999999999999" height="3.7859999999999996" fill="none" stroke="none" />
+<text x="54.099999999999994" y="259" font-size="3.175" font-family="SimSun" fill="#596B80" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">实现快照：2026-11-21  ·  本地重构版本，尚未部署</text>
+</g>
+<g>
+<rect x="372.6375" y="256.714" width="11.612499999999999" height="3.7859999999999996" fill="none" stroke="none" />
+<text x="378.44374999999997" y="259" font-size="3.175" font-family="SimSun" fill="#596B80" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">04 / 06</text>
+</g>
+<g>
+<rect x="41.28333333333333" y="48.952" width="17.43333333333333" height="4.547999999999999" fill="none" stroke="none" />
+<text x="50.0" y="52" font-size="4.2333333333333325" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">receipts</text>
+</g>
+<g>
+<rect x="138.16666666666666" y="48.952" width="21.666666666666664" height="4.547999999999999" fill="none" stroke="none" />
+<text x="149.0" y="52" font-size="4.2333333333333325" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">membership</text>
+</g>
+<g>
+<rect x="241.34166666666667" y="48.952" width="15.316666666666663" height="4.547999999999999" fill="none" stroke="none" />
+<text x="249.0" y="52" font-size="4.2333333333333325" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">streams</text>
+</g>
+<g>
+<rect x="346.51666666666665" y="48.952" width="8.966666666666665" height="4.547999999999999" fill="none" stroke="none" />
+<text x="351.0" y="52" font-size="4.2333333333333325" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">jobs</text>
+</g>
+<g>
+<rect x="43.4" y="83.39701" width="13.199999999999998" height="4.547999999999999" fill="none" stroke="none" />
+<text x="50.0" y="86.44501" font-size="4.2333333333333325" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">回执 A</text>
+</g>
+<g>
+<rect x="33.08125" y="88.86182" width="33.8375" height="3.7859999999999996" fill="none" stroke="none" />
+<text x="50.0" y="91.14782" font-size="3.175" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">授权 A · 群 1 + 群 2</text>
+</g>
+<g>
+<rect x="43.4" y="153.031885" width="13.199999999999998" height="4.547999999999999" fill="none" stroke="none" />
+<text x="50.0" y="156.079885" font-size="4.2333333333333325" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">回执 B</text>
+</g>
+<g>
+<rect x="36.78541666666667" y="158.68528999999998" width="26.429166666666664" height="4.167" fill="none" stroke="none" />
+<text x="50.0" y="161.35228999999998" font-size="3.7041666666666666" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">授权 B · 群 1</text>
+</g>
+<g>
+<rect x="140.01875" y="70.89298833333334" width="17.9625" height="4.294" fill="none" stroke="none" />
+<text x="149.0" y="73.68698833333333" font-size="3.880555555555555" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">A → 群 1</text>
+</g>
+<g>
+<rect x="135.34444444444443" y="76.05955999999999" width="27.31111111111111" height="3.913" fill="none" stroke="none" />
+<text x="149.0" y="78.47255999999999" font-size="3.3513888888888888" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">route / 撤销快照</text>
+</g>
+<g>
+<rect x="140.01875" y="112.89298833333334" width="17.9625" height="4.294" fill="none" stroke="none" />
+<text x="149.0" y="115.68698833333333" font-size="3.880555555555555" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">B → 群 1</text>
+</g>
+<g>
+<rect x="137.02013888888888" y="118.05955999999999" width="23.959722222222222" height="3.913" fill="none" stroke="none" />
+<text x="149.0" y="120.47255999999999" font-size="3.3513888888888888" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">各自的授权记录</text>
+</g>
+<g>
+<rect x="140.01875" y="161.89298833333334" width="17.9625" height="4.294" fill="none" stroke="none" />
+<text x="149.0" y="164.68698833333335" font-size="3.880555555555555" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">A → 群 2</text>
+</g>
+<g>
+<rect x="138.69583333333333" y="167.05956" width="20.608333333333334" height="3.913" fill="none" stroke="none" />
+<text x="149.0" y="169.47256000000002" font-size="3.3513888888888888" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">独立目标映射</text>
+</g>
+<g>
+<rect x="239.225" y="97.97601" width="19.549999999999997" height="4.547999999999999" fill="none" stroke="none" />
+<text x="249.0" y="101.02401" font-size="4.2333333333333325" font-family="SimSun" fill="#147A6C" text-anchor="middle" stroke="#147A6C" stroke-width="0.035" paint-order="stroke">投递流 S1</text>
+</g>
+<g>
+<rect x="233.00729166666667" y="103.62941500000001" width="31.985416666666662" height="4.167" fill="none" stroke="none" />
+<text x="249.0" y="106.29641500000001" font-size="3.7041666666666666" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">同一事件 + 机器人</text>
+</g>
+<g>
+<rect x="243.19375" y="108.74116500000001" width="11.612499999999999" height="4.167" fill="none" stroke="none" />
+<text x="249.0" y="111.40816500000001" font-size="3.7041666666666666" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">+ 群 1</text>
+</g>
+<g>
+<rect x="239.225" y="167.97601" width="19.549999999999997" height="4.547999999999999" fill="none" stroke="none" />
+<text x="249.0" y="171.02401" font-size="4.2333333333333325" font-family="SimSun" fill="#147A6C" text-anchor="middle" stroke="#147A6C" stroke-width="0.035" paint-order="stroke">投递流 S2</text>
+</g>
+<g>
+<rect x="233.00729166666667" y="173.62941500000002" width="31.985416666666662" height="4.167" fill="none" stroke="none" />
+<text x="249.0" y="176.29641500000002" font-size="3.7041666666666666" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">同一事件 + 机器人</text>
+</g>
+<g>
+<rect x="243.19375" y="178.74116500000002" width="11.612499999999999" height="4.167" fill="none" stroke="none" />
+<text x="249.0" y="181.40816500000003" font-size="3.7041666666666666" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">+ 群 2</text>
+</g>
+<g>
+<rect x="336.1979166666667" y="69.89298833333334" width="29.604166666666664" height="4.294" fill="none" stroke="none" />
+<text x="351.0" y="72.68698833333333" font-size="3.880555555555555" font-family="SimSun" fill="#147A6C" text-anchor="middle" stroke="#147A6C" stroke-width="0.035" paint-order="stroke">第 1 页 · sent</text>
+</g>
+<g>
+<rect x="340.6958333333333" y="75.05955999999999" width="20.608333333333334" height="3.913" fill="none" stroke="none" />
+<text x="351.0" y="77.47255999999999" font-size="3.3513888888888888" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">确认后不重发</text>
+</g>
+<g>
+<rect x="333.2875" y="109.89298833333334" width="35.425" height="4.294" fill="none" stroke="none" />
+<text x="351.0" y="112.68698833333333" font-size="3.880555555555555" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">第 2 页 · pending</text>
+</g>
+<g>
+<rect x="335.66875" y="115.05955999999999" width="30.662499999999998" height="3.913" fill="none" stroke="none" />
+<text x="351.0" y="117.47255999999999" font-size="3.3513888888888888" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">领取时获得独立租约</text>
+</g>
+<g>
+<rect x="333.2875" y="149.89298833333334" width="35.425" height="4.294" fill="none" stroke="none" />
+<text x="351.0" y="152.68698833333335" font-size="3.880555555555555" font-family="SimSun" fill="#697586" text-anchor="middle" stroke="#697586" stroke-width="0.035" paint-order="stroke">第 3 页 · waiting</text>
+</g>
+<g>
+<rect x="338.1822916666667" y="155.05956" width="25.635416666666664" height="3.913" fill="none" stroke="none" />
+<text x="351.0" y="157.47256000000002" font-size="3.3513888888888888" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">等待第 2 页确认</text>
+</g>
+<g>
+<rect x="338.1381944444444" y="201.89298833333334" width="25.723611111111108" height="4.294" fill="none" stroke="none" />
+<text x="351.0" y="204.68698833333335" font-size="3.880555555555555" font-family="SimSun" fill="#697586" text-anchor="middle" stroke="#697586" stroke-width="0.035" paint-order="stroke">群 2 的分页链</text>
+</g>
+<g>
+<rect x="334.8309027777778" y="207.05956" width="32.33819444444444" height="3.913" fill="none" stroke="none" />
+<text x="351.0" y="209.47256000000002" font-size="3.3513888888888888" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">与群 1 分别记录结果</text>
+</g>
+<g>
+<rect x="118.61111111111111" y="235.46" width="162.77777777777777" height="4.04" fill="none" stroke="none" />
+<text x="200.0" y="238" font-size="3.5277777777777777" font-family="SimSun" fill="#596B80" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">新授权只能恢复因“撤权”取消的确定未发页；人工取消、失败、已确认和结果不明的页面保持原处理。</text>
+</g>
+<g>
+<rect x="120.375" y="242.46" width="159.25" height="4.04" fill="none" stroke="none" />
+<text x="200.0" y="245" font-size="3.5277777777777777" font-family="SimSun" fill="#596B80" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">旧回执保留自己的撤销快照；实际发送逐页复核当前路由，owner + lease 阻止过期持有者改写结果。</text>
+</g>
+</g>
+<g id="layer-chrome"></g>
+</svg>

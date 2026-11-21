@@ -1,0 +1,297 @@
+{
+  "source_font": "SimSun (宋体)",
+  "font_glyph_coverage": "All generated characters verified in the actual SimSun cmap; zero missing glyphs.",
+  "font_portability": "Published SVG text outlined; PNG derived from outlined SVG. Editable SVG retained separately.",
+  "primitives": {
+    "01-system-boundaries": {
+      "width_mm": 400,
+      "height_mm": 250,
+      "font": "SimSun",
+      "labels": 47,
+      "outlined_glyphs": 453,
+      "png_width": 2400,
+      "strict_primitives": "pass"
+    },
+    "02-webhook-sequence": {
+      "width_mm": 400,
+      "height_mm": 290,
+      "font": "SimSun",
+      "labels": 42,
+      "outlined_glyphs": 352,
+      "png_width": 2400,
+      "strict_primitives": "pass"
+    },
+    "03-notification-states": {
+      "width_mm": 400,
+      "height_mm": 300,
+      "font": "SimSun",
+      "labels": 43,
+      "outlined_glyphs": 510,
+      "png_width": 2400,
+      "strict_primitives": "pass"
+    },
+    "04-persistence-and-authority": {
+      "width_mm": 400,
+      "height_mm": 265,
+      "font": "SimSun",
+      "labels": 46,
+      "outlined_glyphs": 464,
+      "png_width": 2400,
+      "strict_primitives": "pass"
+    },
+    "05-cve-data-flow": {
+      "width_mm": 400,
+      "height_mm": 330,
+      "font": "SimSun",
+      "labels": 53,
+      "outlined_glyphs": 533,
+      "png_width": 2400,
+      "strict_primitives": "pass"
+    },
+    "06-cve-independent-states": {
+      "width_mm": 400,
+      "height_mm": 365,
+      "font": "SimSun",
+      "labels": 51,
+      "outlined_glyphs": 625,
+      "png_width": 2400,
+      "strict_primitives": "pass"
+    }
+  },
+  "checks": [
+    {
+      "file": "source/01-system-boundaries.svg",
+      "type": "svg",
+      "journal": "generic",
+      "status": "ship",
+      "findings": [],
+      "measurements": {
+        "fonts": {
+          "available": true,
+          "svg": "source/01-system-boundaries.svg",
+          "journal": "generic",
+          "minimum_pt": 5.0,
+          "root_unit_to_pt": 2.8346,
+          "root_scale_uncertain": false,
+          "checked_count": 47,
+          "skipped_count": 0,
+          "issue_count": 0,
+          "issues": []
+        },
+        "palette": null,
+        "geometry": {
+          "available": true,
+          "text_count": 37,
+          "shape_count": 53,
+          "skipped_texts": 0,
+          "skipped_images": 0,
+          "skipped_arrows": 0,
+          "arrows_without_targets": 0,
+          "units": {
+            "mm_per_user_unit": 1.0,
+            "tolerance_mm": 1.0
+          },
+          "text_overflow": [],
+          "arrow_tip_issues": [],
+          "bbox_overlaps": [],
+          "text_overflow_method": "font-size estimate (heuristic); use svg-primitives for exact text-fit"
+        }
+      }
+    },
+    {
+      "file": "source/02-webhook-sequence.svg",
+      "type": "svg",
+      "journal": "generic",
+      "status": "ship",
+      "findings": [],
+      "measurements": {
+        "fonts": {
+          "available": true,
+          "svg": "source/02-webhook-sequence.svg",
+          "journal": "generic",
+          "minimum_pt": 5.0,
+          "root_unit_to_pt": 2.8346,
+          "root_scale_uncertain": false,
+          "checked_count": 42,
+          "skipped_count": 0,
+          "issue_count": 0,
+          "issues": []
+        },
+        "palette": null,
+        "geometry": {
+          "available": true,
+          "text_count": 20,
+          "shape_count": 44,
+          "skipped_texts": 0,
+          "skipped_images": 0,
+          "skipped_arrows": 0,
+          "arrows_without_targets": 0,
+          "units": {
+            "mm_per_user_unit": 1.0,
+            "tolerance_mm": 1.0
+          },
+          "text_overflow": [],
+          "arrow_tip_issues": [],
+          "bbox_overlaps": [],
+          "text_overflow_method": "font-size estimate (heuristic); use svg-primitives for exact text-fit"
+        }
+      }
+    },
+    {
+      "file": "source/03-notification-states.svg",
+      "type": "svg",
+      "journal": "generic",
+      "status": "ship",
+      "findings": [],
+      "measurements": {
+        "fonts": {
+          "available": true,
+          "svg": "source/03-notification-states.svg",
+          "journal": "generic",
+          "minimum_pt": 5.0,
+          "root_unit_to_pt": 2.8346,
+          "root_scale_uncertain": false,
+          "checked_count": 43,
+          "skipped_count": 0,
+          "issue_count": 0,
+          "issues": []
+        },
+        "palette": null,
+        "geometry": {
+          "available": true,
+          "text_count": 34,
+          "shape_count": 47,
+          "skipped_texts": 0,
+          "skipped_images": 0,
+          "skipped_arrows": 0,
+          "arrows_without_targets": 0,
+          "units": {
+            "mm_per_user_unit": 1.0,
+            "tolerance_mm": 1.0
+          },
+          "text_overflow": [],
+          "arrow_tip_issues": [],
+          "bbox_overlaps": [],
+          "text_overflow_method": "font-size estimate (heuristic); use svg-primitives for exact text-fit"
+        }
+      }
+    },
+    {
+      "file": "source/04-persistence-and-authority.svg",
+      "type": "svg",
+      "journal": "generic",
+      "status": "ship",
+      "findings": [],
+      "measurements": {
+        "fonts": {
+          "available": true,
+          "svg": "source/04-persistence-and-authority.svg",
+          "journal": "generic",
+          "minimum_pt": 5.0,
+          "root_unit_to_pt": 2.8346,
+          "root_scale_uncertain": false,
+          "checked_count": 46,
+          "skipped_count": 0,
+          "issue_count": 0,
+          "issues": []
+        },
+        "palette": null,
+        "geometry": {
+          "available": true,
+          "text_count": 35,
+          "shape_count": 48,
+          "skipped_texts": 0,
+          "skipped_images": 0,
+          "skipped_arrows": 0,
+          "arrows_without_targets": 0,
+          "units": {
+            "mm_per_user_unit": 1.0,
+            "tolerance_mm": 1.0
+          },
+          "text_overflow": [],
+          "arrow_tip_issues": [],
+          "bbox_overlaps": [],
+          "text_overflow_method": "font-size estimate (heuristic); use svg-primitives for exact text-fit"
+        }
+      }
+    },
+    {
+      "file": "source/05-cve-data-flow.svg",
+      "type": "svg",
+      "journal": "generic",
+      "status": "ship",
+      "findings": [],
+      "measurements": {
+        "fonts": {
+          "available": true,
+          "svg": "source/05-cve-data-flow.svg",
+          "journal": "generic",
+          "minimum_pt": 5.0,
+          "root_unit_to_pt": 2.8346,
+          "root_scale_uncertain": false,
+          "checked_count": 53,
+          "skipped_count": 0,
+          "issue_count": 0,
+          "issues": []
+        },
+        "palette": null,
+        "geometry": {
+          "available": true,
+          "text_count": 39,
+          "shape_count": 58,
+          "skipped_texts": 0,
+          "skipped_images": 0,
+          "skipped_arrows": 0,
+          "arrows_without_targets": 0,
+          "units": {
+            "mm_per_user_unit": 1.0,
+            "tolerance_mm": 1.0
+          },
+          "text_overflow": [],
+          "arrow_tip_issues": [],
+          "bbox_overlaps": [],
+          "text_overflow_method": "font-size estimate (heuristic); use svg-primitives for exact text-fit"
+        }
+      }
+    },
+    {
+      "file": "source/06-cve-independent-states.svg",
+      "type": "svg",
+      "journal": "generic",
+      "status": "ship",
+      "findings": [],
+      "measurements": {
+        "fonts": {
+          "available": true,
+          "svg": "source/06-cve-independent-states.svg",
+          "journal": "generic",
+          "minimum_pt": 5.0,
+          "root_unit_to_pt": 2.8346,
+          "root_scale_uncertain": false,
+          "checked_count": 51,
+          "skipped_count": 0,
+          "issue_count": 0,
+          "issues": []
+        },
+        "palette": null,
+        "geometry": {
+          "available": true,
+          "text_count": 37,
+          "shape_count": 58,
+          "skipped_texts": 0,
+          "skipped_images": 0,
+          "skipped_arrows": 0,
+          "arrows_without_targets": 0,
+          "units": {
+            "mm_per_user_unit": 1.0,
+            "tolerance_mm": 1.0
+          },
+          "text_overflow": [],
+          "arrow_tip_issues": [],
+          "bbox_overlaps": [],
+          "text_overflow_method": "font-size estimate (heuristic); use svg-primitives for exact text-fit"
+        }
+      }
+    }
+  ]
+}

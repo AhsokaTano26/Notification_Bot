@@ -151,6 +151,21 @@ class SettingsStore:
                 "(name TEXT PRIMARY KEY, secret_hash BLOB NOT NULL UNIQUE, "
                 "groups_json TEXT NOT NULL)"
             )
+            columns = {
+                row[1]
+                for row in connection.execute("PRAGMA table_info(cloudflare_keys)")
+            }
+            if "route_id" not in columns:
+                connection.execute(
+                    "ALTER TABLE cloudflare_keys ADD COLUMN route_id TEXT"
+                )
+                connection.execute(
+                    "UPDATE cloudflare_keys SET route_id=lower(hex(randomblob(16)))"
+                )
+            connection.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS cloudflare_route "
+                "ON cloudflare_keys(route_id)"
+            )
             seeded = connection.execute(
                 "SELECT 1 FROM metadata WHERE key = 'superusers_initialized'"
             ).fetchone()
@@ -270,7 +285,9 @@ class SettingsStore:
         def write(connection: sqlite3.Connection) -> None:
             try:
                 connection.execute(
-                    "INSERT INTO cloudflare_keys VALUES (?, ?, ?)",
+                    "INSERT INTO cloudflare_keys"
+                    "(name,secret_hash,groups_json,route_id) "
+                    "VALUES (?,?,?,lower(hex(randomblob(16))))",
                     (name, _secret_hash(secret), json.dumps(targets)),
                 )
             except sqlite3.IntegrityError:
@@ -303,13 +320,30 @@ class SettingsStore:
 
     async def cloudflare_targets(self, secret: str) -> list[str]:
         """Match a high entropy secret by digest, without comparing plaintext."""
+        match = await self.cloudflare_route(secret)
+        return match[1] if match else []
+
+    async def cloudflare_route(self, secret: str) -> tuple[str, list[str]] | None:
+        """Return a non-secret grant identity that changes on every recreation."""
         if not MIN_SECRET_LENGTH <= len(secret) <= MAX_SECRET_LENGTH:
-            return []
+            return None
+
+        def read(connection: sqlite3.Connection) -> tuple[str, list[str]] | None:
+            row = connection.execute(
+                "SELECT route_id,groups_json FROM cloudflare_keys "
+                "WHERE secret_hash = ?",
+                (_secret_hash(secret),),
+            ).fetchone()
+            return (row[0], json.loads(row[1])) if row else None
+
+        return await self._run(read)
+
+    async def cloudflare_route_groups(self, route_id: str) -> list[str]:
+        """Resolve a previously authenticated grant immediately before sending."""
 
         def read(connection: sqlite3.Connection) -> list[str]:
             row = connection.execute(
-                "SELECT groups_json FROM cloudflare_keys WHERE secret_hash = ?",
-                (_secret_hash(secret),),
+                "SELECT groups_json FROM cloudflare_keys WHERE route_id=?", (route_id,)
             ).fetchone()
             return json.loads(row[0]) if row else []
 

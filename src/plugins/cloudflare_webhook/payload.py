@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-import json
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from src.plugins.notification_core.models import Notification
+from src.plugins.notification_core.render import ContentLimitError, display_json
+
 DISPLAY_TIMEZONE = timezone(timedelta(hours=8))
-MAX_MESSAGE_LENGTH = 1900
 EVENT_STATES = {
     "ALERT_STATE_EVENT_START": "🔴 告警中",
     "ALERT_STATE_EVENT_END": "🟢 已恢复",
@@ -51,31 +52,37 @@ class CloudflarePayload(BaseModel):
         return value
 
 
-def format_notification(payload: Any) -> str | None:
-    """Return bounded plain text without assuming a particular alert type."""
+def normalize(payload: Any) -> Notification | None:
+    """Normalize display fields without assuming a particular alert type."""
     try:
         notification = CloudflarePayload.model_validate(payload)
     except ValidationError:
         return None
 
     title = notification.name.strip() or notification.policy_name.strip() or "通知"
-    title = title.replace("\n", " ").replace("\r", " ")[:160]
-    status = EVENT_STATES.get(notification.alert_event, "🔵 通知")
-    lines = [f"Cloudflare · {status}", f"策略：{title}"]
+    icon, status = EVENT_STATES.get(notification.alert_event, "🔵 通知").split(" ", 1)
+    fields: list[tuple[str, str]] = []
     if notification.alert_type:
-        lines.append(f"类型：{notification.alert_type[:160]}")
+        fields.append(("类型", notification.alert_type))
     if notification.alert_event and notification.alert_event not in EVENT_STATES:
-        lines.append(f"事件：{notification.alert_event[:160]}")
+        fields.append(("事件", notification.alert_event))
     if notification.ts is not None:
         time = datetime.fromtimestamp(notification.ts, timezone.utc).astimezone(
             DISPLAY_TIMEZONE
         )
-        lines.append(f"时间：{time.isoformat(sep=' ', timespec='seconds')}")
-    lines.extend(["", notification.text[:1300]])
+        fields.append(("时间", time.isoformat(sep=" ", timespec="seconds")))
+    body = notification.text
     if notification.data:
-        detail = json.dumps(notification.data, ensure_ascii=False, indent=2)
-        lines.extend(["", "详情：", detail[:600]])
-    message = "\n".join(lines)
-    if len(message) > MAX_MESSAGE_LENGTH:
-        return message[: MAX_MESSAGE_LENGTH - 1] + "…"
-    return message
+        try:
+            body += "\n\n详情：\n" + display_json(notification.data)
+        except ContentLimitError:
+            return None
+    return Notification(
+        "cloudflare",
+        title,
+        status,
+        icon,
+        tuple(fields),
+        body,
+        priority=int(icon == "🔴"),
+    )

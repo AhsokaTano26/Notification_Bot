@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
@@ -76,6 +76,15 @@ class Page:
     facts: list[Fact]
     cursor: dict[str, Any]
     complete: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Listing:
+    """The persisted projection needed by a result list, without source evidence."""
+
+    ident: str
+    title: str
+    score: int
 
 
 @dataclass
@@ -277,7 +286,10 @@ def aggregate(ident: str, evidence: list[Evidence]) -> Bulletin:
     result.title = " ".join([*result.products[:1], category or "漏洞记录"])
     result.score = _risk(result)
     payload = json.dumps(
-        asdict(result), sort_keys=True, ensure_ascii=False, separators=(",", ":")
+        {item.name: getattr(result, item.name) for item in fields(result)},
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
     )
     result.fingerprint = hashlib.sha256(payload.encode()).hexdigest()
     return result

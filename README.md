@@ -105,6 +105,10 @@ installations can continue using `pip install --upgrade -r requirements.txt`.
 备份时先停止 Bot，再复制整个宿主机 `data/` 目录，完成后启动；恢复时在 Bot
 停止期间还原该目录。保管好目录与备份，其中包含目标群、管理员和 Kuma Push URL。
 
+## 普通通知投递
+
+Kuma、Alertmanager、Cloudflare 和通用 webhook 共用持久队列。HTTP 200 表示 QQ 已确认全部投递。HTTP 202 返回已入队回执，数据库超级管理员可用 `/通知队列 show 回执` 查询。队列配置、去重、重试和管理命令见[普通通知投递说明](docs/notifications.md)。
+
 ## Uptime Kuma Webhook
 
 Uptime Kuma sends its Webhook notification payload to one of two routes:
@@ -145,7 +149,7 @@ fewer is a red urgent alert.
 Send a JSON notification to `POST https://<your-host>/webhook/general`. An
 administrator sets the destination with
 `/配置 set GENERAL_WEBHOOK_GROUP_OPENID 群OpenID` (available via `/群信息` in that
-group). The endpoint sends one QQ group message per request.
+group). The endpoint sends each notification to this group and paginates long content.
 See the [complete JSON definition](docs/general-webhook-json.md) for the schema,
 field constraints, formatting, examples, and responses.
 
@@ -230,7 +234,7 @@ Alertmanager sends its standard JSON payload to one of two routes:
 Each database setting accepts one or more group OpenIDs separated by commas. Set
 it with `/配置 set ALERTMANAGER_LANUNION_GROUP_OPENIDS 群OpenID` or
 `/配置 set ALERTMANAGER_TANO_GROUP_OPENIDS 群OpenID`. Every
-object in the `alerts` array becomes a separate QQ message in every configured
+object in the `alerts` array becomes a separate notification in every configured
 target group. The message includes the alert name, status, severity, instance,
 job, service, summary, description, and timestamps. It does not include a
 Prometheus or other external link.

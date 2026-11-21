@@ -9,6 +9,9 @@ from typing import TYPE_CHECKING, Any
 import httpx
 import nonebot
 import pytest
+from nonebot.adapters.qq.models import PostGroupMessagesReturn
+
+from src.plugins.notification_core import transport
 
 if TYPE_CHECKING:
     from src.plugins.runtime_config.database import SettingsStore
@@ -25,6 +28,9 @@ PAYLOAD = {
 }
 
 
+pytestmark = pytest.mark.usefixtures("notification_service")
+
+
 class RecordingBot:
     """Capture messages, optionally failing one destination."""
 
@@ -32,11 +38,14 @@ class RecordingBot:
         self.messages: list[tuple[str, str]] = []
         self.fail_group = fail_group
 
-    async def send_to_group(self, group_openid: str, message: str) -> None:
+    async def send_to_group(
+        self, group_openid: str, message: Any
+    ) -> PostGroupMessagesReturn:
         if group_openid == self.fail_group:
             error = "QQ delivery failed"
             raise RuntimeError(error)
-        self.messages.append((group_openid, message))
+        self.messages.append((group_openid, message.data["markdown"].content))
+        return PostGroupMessagesReturn.model_validate({"id": "qq-confirmed"})
 
 
 async def _post(
@@ -54,15 +63,13 @@ async def _post(
 async def test_cloudflare_forwards_to_each_matching_key_group(
     settings_store: SettingsStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from src.plugins import cloudflare_webhook
-
     bot = RecordingBot()
-    monkeypatch.setattr(cloudflare_webhook, "_get_qq_bot", lambda: bot)
+    monkeypatch.setattr(transport, "get_bot", lambda _: bot)
     await settings_store.add_cloudflare_key("one", "manual-secret-one", "g1,g2,g1")
     await settings_store.add_cloudflare_key("two", "manual-secret-two", "g3")
     response = await _post(PAYLOAD)
     assert response.status_code == 200
-    assert [group for group, _ in bot.messages] == ["g1", "g2"]
+    assert sorted(group for group, _ in bot.messages) == ["g1", "g2"]
     text = bot.messages[0][1]
     assert "Origin availability" in text
     assert "The origin is unavailable." in text
@@ -111,10 +118,8 @@ async def test_cloudflare_rejects_malformed_payload(
 async def test_cloudflare_handles_recovery_optional_fields_and_long_details(
     settings_store: SettingsStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from src.plugins import cloudflare_webhook
-
     bot = RecordingBot()
-    monkeypatch.setattr(cloudflare_webhook, "_get_qq_bot", lambda: bot)
+    monkeypatch.setattr(transport, "get_bot", lambda _: bot)
     await settings_store.add_cloudflare_key("one", "manual-secret-one", "g1")
     response = await _post(
         {
@@ -129,27 +134,43 @@ async def test_cloudflare_handles_recovery_optional_fields_and_long_details(
     assert "已恢复" in bot.messages[0][1]
     assert "Recovery" in bot.messages[0][1]
     assert "Recovered" in bot.messages[0][1]
-    assert len(bot.messages[0][1]) <= 1900
+    assert all(len(text) <= 1900 for _, text in bot.messages)
+    assert (
+        sum(text.count("x") - text.count("```text") for _, text in bot.messages)
+        == 10000
+    )
 
 
 async def test_cloudflare_reports_disconnected_bot(
     settings_store: SettingsStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from src.plugins import cloudflare_webhook
-
     await settings_store.add_cloudflare_key("one", "manual-secret-one", "g1")
-    monkeypatch.setattr(cloudflare_webhook, "_get_qq_bot", lambda: None)
-    assert (await _post(PAYLOAD)).status_code == 503
+    monkeypatch.setattr(transport, "get_bot", lambda _: None)
+    assert (await _post(PAYLOAD)).status_code == 202
 
 
 async def test_cloudflare_attempts_remaining_groups_after_delivery_failure(
     settings_store: SettingsStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from src.plugins import cloudflare_webhook
-
     await settings_store.add_cloudflare_key("one", "manual-secret-one", "g1,g2")
     bot = RecordingBot(fail_group="g1")
-    monkeypatch.setattr(cloudflare_webhook, "_get_qq_bot", lambda: bot)
+    monkeypatch.setattr(transport, "get_bot", lambda _: bot)
     response = await _post(PAYLOAD)
     assert response.status_code == 502
     assert [group for group, _ in bot.messages] == ["g2"]
+
+
+async def test_object_key_order_preserves_occurrence_identity(
+    settings_store: SettingsStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await settings_store.add_cloudflare_key("one", "manual-secret-one", "g1")
+    bot = RecordingBot()
+    monkeypatch.setattr(transport, "get_bot", lambda _: bot)
+    a = {"host": {"z": "zone", "a": "old"}, "state": "up"}
+    b = {"state": "up", "host": {"a": "old", "z": "zone"}}
+    c = {"state": "up", "host": {"a": "new", "z": "zone"}}
+    for details in (a, b, c):
+        assert (await _post({**PAYLOAD, "data": details})).status_code == 200
+    assert len(bot.messages) == 2
+    assert bot.messages[0][1].index('"z"') < bot.messages[0][1].index('"a"')
+    assert '"new"' in bot.messages[-1][1]

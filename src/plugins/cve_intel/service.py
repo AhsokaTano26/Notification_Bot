@@ -73,22 +73,26 @@ class Service:
             if state:
                 await asyncio.sleep(max(0, state["due"] - time()))
             failures, error, delay = 0, "", interval
+            cursor: dict = {}
             try:
+                cursor = await self.store.cursor(source)
                 async for page in pages(
                     source,
-                    await self.store.cursor(source),
+                    cursor,
                     client,
                     self.config.cve_data_dir / "cache",
                     self.config.cve_nvd_api_key.get_secret_value() or None,
                 ):
                     await self.store.ingest(source, page)
+                    cursor = page.cursor
                 logger.info(f"CVE {source} 同步完成")
             except Exception as exc:  # noqa: BLE001 -- keep other sources online
                 failures = (state["failures"] if state else 0) + 1
                 error = type(exc).__name__
                 delay = min(3600, 30 * 2 ** min(7, failures - 1))
-                logger.warning(
-                    f"CVE {source} 同步中断 ({error})，{delay} 秒后从游标恢复"
+                logger.opt(exception=True).warning(
+                    f"CVE {source} 同步中断 ({error}: {exc})，"
+                    f"{delay} 秒后从游标恢复；cursor={cursor!r}"
                 )
             await self._save_status(source, delay, failures, error)
 
@@ -160,6 +164,14 @@ class Service:
                     await self._deliver(bot, job)
             await asyncio.sleep(1 if busy else TICK)
 
+    async def _optimize(self) -> None:
+        try:
+            await self.store.optimize()
+        except Exception:  # noqa: BLE001 -- optional indexes must not stop collection
+            logger.opt(exception=True).warning(
+                "CVE 后台索引构建中断，将在调度器下次启动时从检查点恢复"
+            )
+
     async def run(self) -> None:
         """An OS lock elects a single collector and sender across local workers."""
         lock = FileLock(self.config.cve_data_dir / "scheduler.lock")
@@ -178,6 +190,7 @@ class Service:
                     ) as client,
                     asyncio.TaskGroup() as workers,
                 ):
+                    workers.create_task(self._optimize(), name="cve-index")
                     for source in SOURCES:
                         workers.create_task(
                             self._feed(source, client), name=f"cve-{source}"

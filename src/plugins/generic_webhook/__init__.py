@@ -2,21 +2,20 @@
 
 from __future__ import annotations
 
-import json
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlsplit
 
-from nonebot import get_bots, get_driver, logger, require
-from nonebot.adapters.qq import Bot
+from nonebot import get_driver, require
 from nonebot.drivers import HTTPServerSetup, Request, Response
 from yarl import URL
 
 if TYPE_CHECKING:
     from nonebot.drivers import ASGIMixin
 
-require("src.plugins.runtime_config")
-from src.plugins import runtime_config
+require("src.plugins.notification_core")
+from src.plugins import notification_core, runtime_config
+from src.plugins.notification_core.models import Notification
 
 MAX_MESSAGE_LENGTH = 1900
 DISPLAY_TIMEZONE = timezone(timedelta(hours=8))
@@ -31,14 +30,6 @@ LEVELS = {
 }
 
 
-def _json_response(status_code: int, detail: dict[str, str]) -> Response:
-    return Response(
-        status_code,
-        headers={"Content-Type": "application/json; charset=utf-8"},
-        content=json.dumps(detail, ensure_ascii=False),
-    )
-
-
 def _optional_text(payload: dict[str, Any], key: str) -> str:
     value = payload.get(key)
     if value is None:
@@ -48,7 +39,7 @@ def _optional_text(payload: dict[str, Any], key: str) -> str:
     return value.strip()
 
 
-def _timestamp_line(value: Any) -> str:
+def _timestamp(value: Any) -> str:
     if value is None:
         return ""
     if not isinstance(value, str):
@@ -56,18 +47,15 @@ def _timestamp_line(value: Any) -> str:
     timestamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if timestamp.tzinfo is None:
         raise ValueError
-    display = timestamp.astimezone(DISPLAY_TIMEZONE).isoformat(
-        sep=" ", timespec="seconds"
-    )
-    return f"时间：{display}"
+    return timestamp.astimezone(DISPLAY_TIMEZONE).isoformat(sep=" ", timespec="seconds")
 
 
-def _field_lines(value: Any) -> list[str]:
+def _fields(value: Any) -> list[tuple[str, str]]:
     if value is None:
         return []
     if not isinstance(value, dict):
         raise TypeError
-    lines: list[str] = []
+    fields: list[tuple[str, str]] = []
     for key, field_value in value.items():
         if not isinstance(key, str) or not key.strip():
             raise ValueError
@@ -78,8 +66,8 @@ def _field_lines(value: Any) -> list[str]:
             if isinstance(field_value, bool)
             else str(field_value)
         )
-        lines.append(f"{key.strip()}：{display}")
-    return lines
+        fields.append((key.strip(), display))
+    return fields
 
 
 def _validated_url(payload: dict[str, Any]) -> str:
@@ -100,7 +88,7 @@ def _header_line(title: str, level: Any) -> str:
     return title
 
 
-def _build_message(payload: Any) -> str:
+def _build_message(payload: Any) -> Notification:
     if not isinstance(payload, dict):
         raise TypeError
     if payload.keys() - ALLOWED_FIELDS:
@@ -115,11 +103,11 @@ def _build_message(payload: Any) -> str:
     header = _header_line(title, payload.get("level"))
     lines = [header] if header else []
 
-    metadata = [f"来源：{source}"] if source else []
-    if timestamp_line := _timestamp_line(payload.get("timestamp")):
-        metadata.append(timestamp_line)
-    metadata.extend(_field_lines(payload.get("fields")))
-    lines.extend(metadata)
+    metadata = [("来源", source)] if source else []
+    if timestamp := _timestamp(payload.get("timestamp")):
+        metadata.append(("时间", timestamp))
+    metadata.extend(_fields(payload.get("fields")))
+    lines.extend(f"{key}：{value}" for key, value in metadata)
     if metadata:
         lines.append("")
     lines.append(message.strip())
@@ -129,28 +117,36 @@ def _build_message(payload: Any) -> str:
     text = "\n".join(lines)
     if len(text) > MAX_MESSAGE_LENGTH:
         raise ValueError
-    return text
+    icon, status = LEVELS[payload.get("level") or "info"]
+    links = (("查看详情", url),) if url else ()
+    return Notification(
+        "generic",
+        title or "通用通知",
+        status,
+        icon,
+        tuple(metadata),
+        message.strip(),
+        links,
+        priority=int(payload.get("level") == "error"),
+    )
 
 
-def _format_message(payload: Any) -> str | None:
+def _format_message(payload: Any) -> Notification | None:
     try:
         return _build_message(payload)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
-
-
-def _get_qq_bot() -> Bot | None:
-    for bot in get_bots().values():
-        if isinstance(bot, Bot):
-            return bot
-    return None
 
 
 async def handle_generic_webhook(request: Request) -> Response:
     """Validate a generic notification and send it to the configured group."""
+    if notification_core.oversized(request):
+        return notification_core.response(
+            400, {"detail": "notification request too large"}
+        )
     message = _format_message(request.json)
     if message is None:
-        return _json_response(
+        return notification_core.response(
             400,
             {"detail": "invalid notification JSON or QQ message too long"},
         )
@@ -159,22 +155,13 @@ async def handle_generic_webhook(request: Request) -> Response:
         "GENERAL_WEBHOOK_GROUP_OPENID"
     )
     if not group_openid:
-        return _json_response(
+        return notification_core.response(
             503, {"detail": "general webhook target group is not configured"}
         )
 
-    bot = _get_qq_bot()
-    if bot is None:
-        logger.warning("Generic webhook received before the QQ bot connected")
-        return _json_response(503, {"detail": "QQ bot is not connected"})
-
-    try:
-        await bot.send_to_group(group_openid=group_openid, message=message)
-    except Exception:  # noqa: BLE001 - QQ adapter and transport errors vary.
-        logger.exception("Failed to forward generic webhook to QQ group")
-        return _json_response(502, {"detail": "failed to send QQ group message"})
-
-    return _json_response(200, {"status": "forwarded"})
+    return await notification_core.forward(
+        request, (message,), "GENERAL_WEBHOOK_GROUP_OPENID", [group_openid]
+    )
 
 
 cast("ASGIMixin", get_driver()).setup_http_server(

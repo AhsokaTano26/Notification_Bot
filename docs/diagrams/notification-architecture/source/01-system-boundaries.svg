@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="400mm" height="250mm" viewBox="0 0 400 250">
+<defs>
+<marker markerWidth="2.4" markerHeight="2.4" viewBox="-2 -1 2 2" orient="auto" id="arrow-3569d4" markerUnits="userSpaceOnUse" refX="0.0" refY="0.0">
+<path d="M-2,-1 L0,0 L-2,1 Z" fill="#3569D4" />
+</marker>
+<marker markerWidth="2.4" markerHeight="2.4" viewBox="-2 -1 2 2" orient="auto" id="arrow-147a6c" markerUnits="userSpaceOnUse" refX="0.0" refY="0.0">
+<path d="M-2,-1 L0,0 L-2,1 Z" fill="#147A6C" />
+</marker>
+</defs>
+<rect x="0" y="0" width="400" height="250" fill="#F8FAFC" />
+<g id="layer-background">
+<rect x="12" y="45" width="376" height="78" rx="3" fill="#FFFFFF" stroke="#C7D3E0" stroke-width="0.3" />
+<rect x="12" y="49" width="0.9" height="7" rx="0.4" fill="#3569D4" />
+<rect x="12" y="139" width="376" height="70" rx="3" fill="#FFFFFF" stroke="#C7D3E0" stroke-width="0.3" />
+<rect x="12" y="143" width="0.9" height="7" rx="0.4" fill="#147A6C" />
+<rect x="12" y="218" width="376" height="17" rx="3" fill="#FFFFFF" stroke="#C7D3E0" stroke-width="0.3" />
+</g>
+<g id="layer-connectors">
+<path d="M 87.000 90.000 L 103.000 90.000" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 170.000 90.000 L 186.000 90.000" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 253.000 90.000 L 269.000 90.000" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 336.000 90.000 L 351.000 90.000" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 87.000 182.000 L 103.000 182.000" stroke="#147A6C" stroke-width="0.48" fill="none" marker-end="url(#arrow-147a6c)" />
+<path d="M 170.000 182.000 L 186.000 182.000" stroke="#147A6C" stroke-width="0.48" fill="none" marker-end="url(#arrow-147a6c)" />
+<path d="M 253.000 182.000 L 269.000 182.000" stroke="#147A6C" stroke-width="0.48" fill="none" marker-end="url(#arrow-147a6c)" />
+<path d="M 336.000 182.000 L 351.000 182.000" stroke="#147A6C" stroke-width="0.48" fill="none" marker-end="url(#arrow-147a6c)" />
+</g>
+<g id="layer-nodes">
+<g>
+<rect x="20" y="72" width="67" height="36" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="53.5" y="90.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="103" y="72" width="67" height="36" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="136.5" y="90.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="186" y="72" width="67" height="36" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="219.5" y="90.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="269" y="72" width="67" height="36" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="302.5" y="90.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="351" y="72" width="29" height="36" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="365.5" y="90.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="20" y="164" width="67" height="36" rx="2" ry="2" fill="#EAF6F2" stroke="#147A6C" stroke-width="0.4" />
+<text x="53.5" y="182.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#147A6C"></text>
+</g>
+<g>
+<rect x="103" y="164" width="67" height="36" rx="2" ry="2" fill="#EAF6F2" stroke="#147A6C" stroke-width="0.4" />
+<text x="136.5" y="182.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#147A6C"></text>
+</g>
+<g>
+<rect x="186" y="164" width="67" height="36" rx="2" ry="2" fill="#EAF6F2" stroke="#147A6C" stroke-width="0.4" />
+<text x="219.5" y="182.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#147A6C"></text>
+</g>
+<g>
+<rect x="269" y="164" width="67" height="36" rx="2" ry="2" fill="#EAF6F2" stroke="#147A6C" stroke-width="0.4" />
+<text x="302.5" y="182.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#147A6C"></text>
+</g>
+<g>
+<rect x="351" y="164" width="29" height="36" rx="2" ry="2" fill="#EAF6F2" stroke="#147A6C" stroke-width="0.4" />
+<text x="365.5" y="182.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#147A6C"></text>
+</g>
+</g>
+<g id="layer-labels">
+<g>
+<rect x="15.75" y="9.587" width="39.04097222222222" height="3.913" fill="none" stroke="none" />
+<text x="35.27048611111111" y="12" font-size="3.3513888888888888" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">NOTIFICATION BOT  /  01</text>
+</g>
+<g>
+<rect x="15.75" y="19.412" width="109.15555555555554" height="7.087999999999999" fill="none" stroke="none" />
+<text x="70.32777777777777" y="25" font-size="7.76111111111111" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="#18324F" stroke-width="0.035" paint-order="stroke">全局架构：两条独立的通知链路</text>
+</g>
+<g>
+<rect x="15.75" y="31.333000000000002" width="111.62499999999999" height="4.167" fill="none" stroke="none" />
+<text x="71.5625" y="34" font-size="3.7041666666666666" font-family="SimSun" fill="#596B80" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">普通通知统一外观与投递；CVE 保持自己的模板、数据和生命周期。</text>
+</g>
+<g>
+<rect x="15.75" y="241.714" width="76.69999999999999" height="3.7859999999999996" fill="none" stroke="none" />
+<text x="54.099999999999994" y="244" font-size="3.175" font-family="SimSun" fill="#596B80" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">实现快照：2026-11-21  ·  本地重构版本，尚未部署</text>
+</g>
+<g>
+<rect x="372.6375" y="241.714" width="11.612499999999999" height="3.7859999999999996" fill="none" stroke="none" />
+<text x="378.44374999999997" y="244" font-size="3.175" font-family="SimSun" fill="#596B80" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">01 / 06</text>
+</g>
+<g>
+<rect x="16.75" y="52.206" width="19.902777777777775" height="4.294" fill="none" stroke="none" />
+<text x="26.701388888888886" y="55" font-size="3.880555555555555" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">普通通知域</text>
+</g>
+<g>
+<rect x="16.75" y="146.206" width="27.663888888888884" height="4.294" fill="none" stroke="none" />
+<text x="30.581944444444442" y="149" font-size="3.880555555555555" font-family="SimSun" fill="#147A6C" text-anchor="middle" stroke="#147A6C" stroke-width="0.035" paint-order="stroke">CVE 独立插件域</text>
+</g>
+<g>
+<rect x="45.20666666666666" y="83.88740533333333" width="16.586666666666666" height="4.3956" fill="none" stroke="none" />
+<text x="53.5" y="86.78300533333334" font-size="4.0216666666666665" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">四类入口</text>
+</g>
+<g>
+<rect x="36.82819444444445" y="89.23613733333333" width="33.34361111111111" height="3.9892" fill="none" stroke="none" />
+<text x="53.5" y="91.72533733333333" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">Kuma / Alertmanager</text>
+</g>
+<g>
+<rect x="34.23527777777778" y="94.007104" width="38.529444444444444" height="3.9892" fill="none" stroke="none" />
+<text x="53.5" y="96.496304" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">Cloudflare / 通用 JSON</text>
+</g>
+<g>
+<rect x="119.15791666666667" y="83.88740533333333" width="34.68416666666666" height="4.3956" fill="none" stroke="none" />
+<text x="136.5" y="86.78300533333334" font-size="4.0216666666666665" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">notification_core</text>
+</g>
+<g>
+<rect x="122.42111111111112" y="89.23613733333333" width="28.157777777777778" height="3.9892" fill="none" stroke="none" />
+<text x="136.5" y="91.72533733333333" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">规范化与分页冻结</text>
+</g>
+<g>
+<rect x="124.14972222222222" y="94.007104" width="24.700555555555557" height="3.9892" fill="none" stroke="none" />
+<text x="136.5" y="96.496304" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">统一 Kuma 模板</text>
+</g>
+<g>
+<rect x="209.19583333333333" y="83.88740533333333" width="20.608333333333334" height="4.3956" fill="none" stroke="none" />
+<text x="219.5" y="86.78300533333334" font-size="4.0216666666666665" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">普通通知库</text>
+</g>
+<g>
+<rect x="208.01402777777778" y="89.23613733333333" width="22.971944444444443" height="3.9892" fill="none" stroke="none" />
+<text x="219.5" y="91.72533733333333" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">queue.sqlite3</text>
+</g>
+<g>
+<rect x="203.6925" y="94.007104" width="31.615" height="3.9892" fill="none" stroke="none" />
+<text x="219.5" y="96.496304" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">回执 / 授权 / 分页</text>
+</g>
+<g>
+<rect x="292.1958333333333" y="83.88740533333333" width="20.608333333333334" height="4.3956" fill="none" stroke="none" />
+<text x="302.5" y="86.78300533333334" font-size="4.0216666666666665" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">普通发送器</text>
+</g>
+<g>
+<rect x="290.14972222222224" y="89.23613733333333" width="24.700555555555557" height="3.9892" fill="none" stroke="none" />
+<text x="302.5" y="91.72533733333333" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">本机文件锁选举</text>
+</g>
+<g>
+<rect x="287.55680555555557" y="94.007104" width="29.886388888888888" height="3.9892" fill="none" stroke="none" />
+<text x="302.5" y="96.496304" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">默认最多 2 个并发</text>
+</g>
+<g>
+<rect x="363.2391666666667" y="86.27288866666667" width="4.5216666666666665" height="4.3956" fill="none" stroke="none" />
+<text x="365.5" y="89.16848866666668" font-size="4.0216666666666665" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">QQ</text>
+</g>
+<g>
+<rect x="361.79277777777776" y="91.62162066666667" width="7.414444444444444" height="3.9892" fill="none" stroke="none" />
+<text x="365.5" y="94.11082066666667" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">通知</text>
+</g>
+<g>
+<rect x="41.185" y="175.88740533333333" width="24.63" height="4.3956" fill="none" stroke="none" />
+<text x="53.5" y="178.78300533333334" font-size="4.0216666666666665" font-family="SimSun" fill="#147A6C" text-anchor="middle" stroke="#147A6C" stroke-width="0.035" paint-order="stroke">五类漏洞来源</text>
+</g>
+<g>
+<rect x="36.82819444444445" y="181.23613733333332" width="33.34361111111111" height="3.9892" fill="none" stroke="none" />
+<text x="53.5" y="183.72533733333333" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">NVD / CVE.org / KEV</text>
+</g>
+<g>
+<rect x="44.606944444444444" y="186.007104" width="17.78611111111111" height="3.9892" fill="none" stroke="none" />
+<text x="53.5" y="188.496304" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">EPSS / OSV</text>
+</g>
+<g>
+<rect x="122.17416666666666" y="175.88740533333333" width="28.651666666666664" height="4.3956" fill="none" stroke="none" />
+<text x="136.5" y="178.78300533333334" font-size="4.0216666666666665" font-family="SimSun" fill="#147A6C" text-anchor="middle" stroke="#147A6C" stroke-width="0.035" paint-order="stroke">采集与公告投影</text>
+</g>
+<g>
+<rect x="124.14972222222222" y="181.23613733333332" width="24.700555555555557" height="3.9892" fill="none" stroke="none" />
+<text x="136.5" y="183.72533733333333" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">独立游标与证据</text>
+</g>
+<g>
+<rect x="119.82819444444445" y="186.007104" width="33.34361111111111" height="3.9892" fill="none" stroke="none" />
+<text x="136.5" y="188.496304" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">风险评分 / 变更事件</text>
+</g>
+<g>
+<rect x="209.19583333333333" y="175.88740533333333" width="20.608333333333334" height="4.3956" fill="none" stroke="none" />
+<text x="219.5" y="178.78300533333334" font-size="4.0216666666666665" font-family="SimSun" fill="#147A6C" text-anchor="middle" stroke="#147A6C" stroke-width="0.035" paint-order="stroke">CVE 情报库</text>
+</g>
+<g>
+<rect x="208.01402777777778" y="181.23613733333332" width="22.971944444444443" height="3.9892" fill="none" stroke="none" />
+<text x="219.5" y="183.72533733333333" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">intel.sqlite3</text>
+</g>
+<g>
+<rect x="200.23527777777778" y="186.007104" width="38.529444444444444" height="3.9892" fill="none" stroke="none" />
+<text x="219.5" y="188.496304" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">订阅 / 缓存 / 独立投递</text>
+</g>
+<g>
+<rect x="292.1958333333333" y="175.88740533333333" width="20.608333333333334" height="4.3956" fill="none" stroke="none" />
+<text x="302.5" y="178.78300533333334" font-size="4.0216666666666665" font-family="SimSun" fill="#147A6C" text-anchor="middle" stroke="#147A6C" stroke-width="0.035" paint-order="stroke">CVE 调度器</text>
+</g>
+<g>
+<rect x="283.23527777777775" y="181.23613733333332" width="38.529444444444444" height="3.9892" fill="none" stroke="none" />
+<text x="302.5" y="183.72533733333333" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">预警 / 日报 / 首次摘要</text>
+</g>
+<g>
+<rect x="286.6925" y="186.007104" width="31.615" height="3.9892" fill="none" stroke="none" />
+<text x="302.5" y="188.496304" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">独立报告与原有外观</text>
+</g>
+<g>
+<rect x="363.2391666666667" y="178.27288866666666" width="4.5216666666666665" height="4.3956" fill="none" stroke="none" />
+<text x="365.5" y="181.16848866666666" font-size="4.0216666666666665" font-family="SimSun" fill="#147A6C" text-anchor="middle" stroke="#147A6C" stroke-width="0.035" paint-order="stroke">QQ</text>
+</g>
+<g>
+<rect x="362.65708333333333" y="183.62162066666664" width="5.685833333333333" height="3.9892" fill="none" stroke="none" />
+<text x="365.5" y="186.11082066666665" font-size="3.4572222222222226" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">CVE</text>
+</g>
+<g>
+<rect x="160.85625" y="129.333" width="78.2875" height="4.167" fill="none" stroke="none" />
+<text x="200.0" y="132" font-size="3.7041666666666666" font-family="SimSun" fill="#596B80" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">两域没有队列合并，也没有模板或插件相互导入</text>
+</g>
+<g>
+<rect x="126.01944444444446" y="225.206" width="147.96111111111108" height="4.294" fill="none" stroke="none" />
+<text x="200.0" y="228" font-size="3.880555555555555" font-family="SimSun" fill="#596B80" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">共用 NoneBot 进程与 QQ Adapter；机器心跳、命令回复和撤回动作走各自原有路径。</text>
+</g>
+</g>
+<g id="layer-chrome"></g>
+</svg>

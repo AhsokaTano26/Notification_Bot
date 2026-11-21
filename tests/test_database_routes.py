@@ -5,10 +5,14 @@
 from typing import Any
 
 import pytest
+from nonebot.adapters.qq.models import PostGroupMessagesReturn
 from nonebot.drivers import Request
 
 from src.plugins import alertmanager_webhook, generic_webhook, uptime_kuma
+from src.plugins.notification_core import transport
 from src.plugins.runtime_config.database import SettingsStore
+
+pytestmark = pytest.mark.usefixtures("notification_service")
 
 
 class RecordingBot:
@@ -17,9 +21,12 @@ class RecordingBot:
     def __init__(self) -> None:
         self.targets: list[str] = []
 
-    async def send_to_group(self, group_openid: str, message: Any) -> None:
+    async def send_to_group(
+        self, group_openid: str, message: Any
+    ) -> PostGroupMessagesReturn:
         del message
         self.targets.append(group_openid)
+        return PostGroupMessagesReturn.model_validate({"id": "qq-confirmed"})
 
 
 @pytest.mark.parametrize(
@@ -64,7 +71,7 @@ async def test_route_reads_changed_and_cleared_setting(
 ) -> None:
     module, handler_name, setting, payload = case
     bot = RecordingBot()
-    monkeypatch.setattr(module, "_get_qq_bot", lambda: bot)
+    monkeypatch.setattr(transport, "get_bot", lambda _: bot)
     handler = getattr(module, handler_name)
     request = Request("POST", "http://localhost/test", json=payload)
     await settings_store.set_setting(setting, "first")
@@ -80,9 +87,15 @@ async def test_alertmanager_delivers_each_alert_once_per_unique_group(
     settings_store: SettingsStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     bot = RecordingBot()
-    monkeypatch.setattr(alertmanager_webhook, "_get_qq_bot", lambda: bot)
+    monkeypatch.setattr(transport, "get_bot", lambda _: bot)
     await settings_store.set_setting("ALERTMANAGER_TANO_GROUP_OPENIDS", "g1,g2,g1")
     request = Request("POST", "http://localhost/alert/tano", json={"alerts": [{}, {}]})
     response = await alertmanager_webhook.handle_tano_alertmanager_webhook(request)
     assert response.status_code == 200
-    assert bot.targets == ["g1", "g2", "g1", "g2"]
+    assert sorted(bot.targets) == ["g1", "g1", "g2", "g2"]
+
+
+@pytest.mark.parametrize("module", [uptime_kuma, alertmanager_webhook])
+def test_calendar_overflow_retains_original_timestamp(module: Any) -> None:
+    boundary = "9999-12-31T23:59:59Z"
+    assert module._utc_plus_8(boundary) == boundary

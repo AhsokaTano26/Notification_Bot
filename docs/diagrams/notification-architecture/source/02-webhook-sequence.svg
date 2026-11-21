@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="400mm" height="290mm" viewBox="0 0 400 290">
+<defs>
+<marker markerWidth="2.4" markerHeight="2.4" viewBox="-2 -1 2 2" orient="auto" id="arrow-3569d4" markerUnits="userSpaceOnUse" refX="0.0" refY="0.0">
+<path d="M-2,-1 L0,0 L-2,1 Z" fill="#3569D4" />
+</marker>
+<marker markerWidth="2.4" markerHeight="2.4" viewBox="-2 -1 2 2" orient="auto" id="arrow-a97013" markerUnits="userSpaceOnUse" refX="0.0" refY="0.0">
+<path d="M-2,-1 L0,0 L-2,1 Z" fill="#A97013" />
+</marker>
+</defs>
+<rect x="0" y="0" width="400" height="290" fill="#F8FAFC" />
+<g id="layer-background">
+<rect x="12" y="266" width="376" height="11" rx="3" fill="#FFFFFF" stroke="#C7D3E0" stroke-width="0.3" />
+</g>
+<g id="layer-connectors">
+<path d="M44,65 L44,250" stroke="#C7D3E0" stroke-width="0.35" stroke-dasharray="1.2 1.2" />
+<path d="M126,65 L126,250" stroke="#C7D3E0" stroke-width="0.35" stroke-dasharray="1.2 1.2" />
+<path d="M218,65 L218,250" stroke="#C7D3E0" stroke-width="0.35" stroke-dasharray="1.2 1.2" />
+<path d="M304,65 L304,250" stroke="#C7D3E0" stroke-width="0.35" stroke-dasharray="1.2 1.2" />
+<path d="M366,65 L366,250" stroke="#C7D3E0" stroke-width="0.35" stroke-dasharray="1.2 1.2" />
+<path d="M 44.300 83.000 L 125.700 83.000" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 126.300 105.000 L 217.700 105.000" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 218.300 151.000 L 303.700 151.000" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 303.700 173.000 L 218.300 173.000" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 304.300 194.000 L 365.700 194.000" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 365.700 216.000 L 304.300 216.000" stroke="#A97013" stroke-width="0.48" fill="none" marker-end="url(#arrow-a97013)" />
+<path d="M 303.700 237.000 L 218.300 237.000" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+<path d="M 217.700 257.000 L 44.300 257.000" stroke="#3569D4" stroke-width="0.48" fill="none" marker-end="url(#arrow-3569d4)" />
+</g>
+<g id="layer-nodes">
+<g>
+<rect x="18" y="45" width="52" height="18" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="44.0" y="54.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="100" y="45" width="52" height="18" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="126.0" y="54.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="192" y="45" width="52" height="18" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="218.0" y="54.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="278" y="45" width="52" height="18" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="304.0" y="54.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="340" y="45" width="52" height="18" rx="2" ry="2" fill="#F0F4F8" stroke="#18324F" stroke-width="0.4" />
+<text x="366.0" y="54.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#18324F"></text>
+</g>
+<g>
+<rect x="43.7" y="81.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#3569D4" stroke="#3569D4" stroke-width="0.1" />
+<text x="44.0" y="83.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="125.7" y="81.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#3569D4" stroke="#3569D4" stroke-width="0.1" />
+<text x="126.0" y="83.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="125.7" y="103.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#3569D4" stroke="#3569D4" stroke-width="0.1" />
+<text x="126.0" y="105.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="217.7" y="103.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#3569D4" stroke="#3569D4" stroke-width="0.1" />
+<text x="218.0" y="105.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="179" y="116" width="78" height="18" rx="2" ry="2" fill="#EDF3FF" stroke="#3569D4" stroke-width="0.4" />
+<text x="218.0" y="125.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="217.7" y="149.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#3569D4" stroke="#3569D4" stroke-width="0.1" />
+<text x="218.0" y="151.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="303.7" y="149.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#3569D4" stroke="#3569D4" stroke-width="0.1" />
+<text x="304.0" y="151.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="303.7" y="171.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#3569D4" stroke="#3569D4" stroke-width="0.1" />
+<text x="304.0" y="173.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="217.7" y="171.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#3569D4" stroke="#3569D4" stroke-width="0.1" />
+<text x="218.0" y="173.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="303.7" y="192.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#3569D4" stroke="#3569D4" stroke-width="0.1" />
+<text x="304.0" y="194.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="365.7" y="192.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#3569D4" stroke="#3569D4" stroke-width="0.1" />
+<text x="366.0" y="194.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="365.7" y="214.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#A97013" stroke="#A97013" stroke-width="0.1" />
+<text x="366.0" y="216.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#A97013"></text>
+</g>
+<g>
+<rect x="303.7" y="214.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#A97013" stroke="#A97013" stroke-width="0.1" />
+<text x="304.0" y="216.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#A97013"></text>
+</g>
+<g>
+<rect x="303.7" y="235.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#3569D4" stroke="#3569D4" stroke-width="0.1" />
+<text x="304.0" y="237.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="217.7" y="235.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#3569D4" stroke="#3569D4" stroke-width="0.1" />
+<text x="218.0" y="237.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="217.7" y="255.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#3569D4" stroke="#3569D4" stroke-width="0.1" />
+<text x="218.0" y="257.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+<g>
+<rect x="43.7" y="255.5" width="0.6" height="3" rx="1.5" ry="1.5" fill="#3569D4" stroke="#3569D4" stroke-width="0.1" />
+<text x="44.0" y="257.0" font-size="2.469444444444444" font-family="SimSun" text-anchor="middle" fill="#3569D4"></text>
+</g>
+</g>
+<g id="layer-labels">
+<g>
+<rect x="15.75" y="9.587" width="39.04097222222222" height="3.913" fill="none" stroke="none" />
+<text x="35.27048611111111" y="12" font-size="3.3513888888888888" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">NOTIFICATION BOT  /  02</text>
+</g>
+<g>
+<rect x="15.75" y="19.412" width="147.96111111111108" height="7.087999999999999" fill="none" stroke="none" />
+<text x="89.73055555555554" y="25" font-size="7.76111111111111" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="#18324F" stroke-width="0.035" paint-order="stroke">普通通知的数据流：先持久化，再确认送达</text>
+</g>
+<g>
+<rect x="15.75" y="31.333000000000002" width="124.58958333333332" height="4.167" fill="none" stroke="none" />
+<text x="78.04479166666667" y="34" font-size="3.7041666666666666" font-family="SimSun" fill="#596B80" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">图示为默认 2 秒等待窗内完成的路径；慢路径先返回 202，后台继续投递。</text>
+</g>
+<g>
+<rect x="15.75" y="281.714" width="76.69999999999999" height="3.7859999999999996" fill="none" stroke="none" />
+<text x="54.099999999999994" y="284" font-size="3.175" font-family="SimSun" fill="#596B80" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">实现快照：2026-11-21  ·  本地重构版本，尚未部署</text>
+</g>
+<g>
+<rect x="372.6375" y="281.714" width="11.612499999999999" height="3.7859999999999996" fill="none" stroke="none" />
+<text x="378.44374999999997" y="284" font-size="3.175" font-family="SimSun" fill="#596B80" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">02 / 06</text>
+</g>
+<g>
+<rect x="34.048611111111114" y="52.705446666666674" width="19.902777777777775" height="4.294" fill="none" stroke="none" />
+<text x="44.0" y="55.49944666666667" font-size="3.880555555555555" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">上游调用方</text>
+</g>
+<g>
+<rect x="117.9888888888889" y="52.705446666666674" width="16.02222222222222" height="4.294" fill="none" stroke="none" />
+<text x="126.0" y="55.49944666666667" font-size="3.880555555555555" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">入口插件</text>
+</g>
+<g>
+<rect x="207.07847222222222" y="52.705446666666674" width="21.84305555555555" height="4.294" fill="none" stroke="none" />
+<text x="218.0" y="55.49944666666667" font-size="3.880555555555555" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">SQLite 队列</text>
+</g>
+<g>
+<rect x="294.0486111111111" y="52.705446666666674" width="19.902777777777775" height="4.294" fill="none" stroke="none" />
+<text x="304.0" y="55.49944666666667" font-size="3.880555555555555" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">当选发送器</text>
+</g>
+<g>
+<rect x="358.9590277777778" y="52.705446666666674" width="14.081944444444442" height="4.294" fill="none" stroke="none" />
+<text x="366.0" y="55.49944666666667" font-size="3.880555555555555" font-family="SimSun" fill="#18324F" text-anchor="middle" stroke="#18324F" stroke-width="0.035" paint-order="stroke">QQ 平台</text>
+</g>
+<g>
+<rect x="67.46388888888889" y="78.1108" width="35.07222222222222" height="3.9892" fill="none" stroke="none" />
+<text x="85.0" y="80.6" font-size="3.4572222222222226" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">① 请求 + 可选幂等键</text>
+</g>
+<g>
+<rect x="150.14236111111111" y="100.1108" width="43.71527777777778" height="3.9892" fill="none" stroke="none" />
+<text x="172.0" y="102.6" font-size="3.4572222222222226" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">② 校验、规范化、冻结分页</text>
+</g>
+<g>
+<rect x="195.03993055555554" y="123.78782733333333" width="45.920138888888886" height="4.1162" fill="none" stroke="none" />
+<text x="218.0" y="126.40402733333333" font-size="3.633611111111111" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="#3569D4" stroke-width="0.035" paint-order="stroke">事务提交：回执 + 全部分页</text>
+</g>
+<g>
+<rect x="235.6851388888889" y="146.11079999999998" width="50.62972222222222" height="3.9892" fill="none" stroke="none" />
+<text x="261.0" y="148.6" font-size="3.4572222222222226" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">③ 入队即唤醒，公平领取到期页</text>
+</g>
+<g>
+<rect x="233.95652777777778" y="168.11079999999998" width="54.08694444444444" height="3.9892" fill="none" stroke="none" />
+<text x="261.0" y="170.6" font-size="3.4572222222222226" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">④ 授权与租约检查，提交 sending</text>
+</g>
+<g>
+<rect x="318.3281944444444" y="189.11079999999998" width="33.34361111111111" height="3.9892" fill="none" stroke="none" />
+<text x="335.0" y="191.6" font-size="3.4572222222222226" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">⑤ 发起本页 QQ 调用</text>
+</g>
+<g>
+<rect x="313.1423611111111" y="211.11079999999998" width="43.71527777777778" height="3.9892" fill="none" stroke="none" />
+<text x="335.0" y="213.6" font-size="3.4572222222222226" font-family="SimSun" fill="#A97013" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">⑥ 确认 / 拒绝 / 结果不明</text>
+</g>
+<g>
+<rect x="237.41375" y="232.11079999999998" width="47.1725" height="3.9892" fill="none" stroke="none" />
+<text x="261.0" y="234.6" font-size="3.4572222222222226" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">⑦ 保存结果，按序推进下一页</text>
+</g>
+<g>
+<rect x="76.29875" y="252.11079999999998" width="109.4025" height="3.9892" fill="none" stroke="none" />
+<text x="131.0" y="254.6" font-size="3.4572222222222226" font-family="SimSun" fill="#3569D4" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">⑧ 返回时聚合回执：全部确认 200 / 仍处理中 202 / 其余未确认 502</text>
+</g>
+<g>
+<rect x="129.19444444444446" y="270.65999999999997" width="141.61111111111111" height="4.04" fill="none" stroke="none" />
+<text x="200.0" y="273.2" font-size="3.5277777777777777" font-family="SimSun" fill="#596B80" text-anchor="middle" stroke="none" stroke-width="0" paint-order="stroke">校验失败 400/401 · 幂等冲突 409 · 队列不可用或容量不足 503，均不代表成功入队。</text>
+</g>
+</g>
+<g id="layer-chrome"></g>
+</svg>

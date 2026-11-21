@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import quote, unquote
 
 import httpx
+from nonebot import logger
 from stream_unzip import stream_unzip
 
 from .feed_http import CHUNK, JSON_LIMIT, cached, download, fetch, get_json, prune
@@ -113,12 +114,15 @@ async def _kev(client: httpx.AsyncClient, cursor: dict) -> AsyncIterator[Page]:
     )
 
 
-def _epss_records(path: Path) -> Iterator[list[Fact]]:
+def _epss_records(path: Path, committed: int = 0) -> Iterator[list[Fact]]:
     with gzip.open(path, "rt", encoding="utf-8-sig", newline="") as fp:
         reader = csv.DictReader(line for line in fp if not line.startswith("#"))
         if not {"cve", "epss"}.issubset(reader.fieldnames or []):
             raise ValueError("Invalid EPSS score header")  # noqa: TRY003
-        for row in reader:
+        for index, row in enumerate(reader):
+            if index < committed:
+                yield []
+                continue
             ident = cve_id(row["cve"])
             score = float(row["epss"])
             if not 0 <= score <= 1:
@@ -135,12 +139,17 @@ def _epss_records(path: Path) -> Iterator[list[Fact]]:
             ]
 
 
-def _cve_archive(path: Path) -> Iterator[list[Fact]]:
+def _cve_archive(path: Path, committed: int = 0) -> Iterator[list[Fact]]:
+    index = 0
     with tarfile.open(path, "r|*") as archive:
         for info in archive:
             # tarfile otherwise retains all headers in Python 3.12.
             archive.members.clear()  # pyright: ignore[reportAttributeAccessIssue]
             if info.isfile() and CVE_PATH.fullmatch(info.name.partition("/")[2]):
+                index += 1
+                if index <= committed:
+                    yield []
+                    continue
                 file = archive.extractfile(info)
                 if file is None or info.size > JSON_LIMIT:
                     raise ValueError("Invalid CVE archive member")  # noqa: TRY003
@@ -148,35 +157,56 @@ def _cve_archive(path: Path) -> Iterator[list[Fact]]:
                     yield [cve_fact(json.load(file))]
 
 
-def _osv_archive(path: Path) -> Iterator[list[Fact]]:
+def _osv_archive(path: Path, committed: int = 0) -> Iterator[list[Fact]]:
+    index = 0
     with path.open("rb") as fp:
         for name, _, chunks in stream_unzip(iter(lambda: fp.read(CHUNK), b"")):
             if not name.endswith(b".json"):
                 for _ in chunks:
                     pass
                 continue
+            index += 1
+            if index <= committed:
+                for _ in chunks:
+                    pass
+                yield []
+                continue
             buf = bytearray()
             for block in chunks:
                 buf.extend(block)
                 if len(buf) > JSON_LIMIT:
                     raise ValueError("Invalid OSV member size")  # noqa: TRY003
-            yield osv_facts(json.loads(buf))
+            record = json.loads(buf)
+            key = record.get("id")
+            if not isinstance(key, str) or not OSV_ID.fullmatch(key):
+                logger.warning(
+                    f"CVE osv 跳过非法公告 ID {key!r}；"
+                    f"archive={path.name}，member={name!r}"
+                )
+                # The cursor counts members, including rejected records.
+                yield []
+            else:
+                yield osv_facts(record)
 
 
-def _skip(records: Iterator[list[Fact]], count: int) -> None:
-    for _ in itertools.islice(records, count):
+def _skip(records: Iterator[list[Fact]], count: int) -> int:
+    _skipped = 0
+    for _skipped, _ in enumerate(itertools.islice(records, count), 1):
         pass
+    return _skipped
 
 
 async def _archive_pages(
     records: Iterator[list[Fact]],
     cursor: dict,
     finish: dict,
-) -> AsyncIterator[Page]:
+) -> AsyncGenerator[Page, None]:
     offset = int(cursor.get("offset", 0))
     try:
         if offset:
-            await asyncio.to_thread(_skip, records, offset)
+            skipped = await asyncio.to_thread(_skip, records, offset)
+            if skipped != offset:
+                raise ValueError("Saved archive cursor exceeds available records")  # noqa: TRY003
         while chunk := await asyncio.to_thread(list, itertools.islice(records, BATCH)):
             offset += len(chunk)
             facts = list(itertools.chain.from_iterable(chunk))
@@ -218,7 +248,9 @@ async def _epss(
         cursor = {"snapshot_id": key, "offset": 0}
     finish = {"snapshot_id": key, "release": _epss_date(directory / key)}
     prune(directory, {key})
-    async for page in _archive_pages(_epss_records(directory / key), cursor, finish):
+    async for page in _archive_pages(
+        _epss_records(directory / key, int(cursor.get("offset", 0))), cursor, finish
+    ):
         yield page
 
 
@@ -315,7 +347,9 @@ async def _cve(
     }
     prune(directory, {key})
     async for page in _archive_pages(
-        _cve_archive(directory / key), state, {"head": target, "snapshot_id": target}
+        _cve_archive(directory / key, int(state["offset"])),
+        state,
+        {"head": target, "snapshot_id": target},
     ):
         yield page
 
@@ -352,7 +386,7 @@ async def _manifest_prefix(
 
 def _manifest_rows(
     path: Path, offset: int, since: str
-) -> Generator[tuple[int, str, str], None, None]:
+) -> Generator[tuple[int, str, str | None], None, None]:
     with path.open("rb") as fp:
         fp.seek(offset)
         for line in fp:
@@ -363,18 +397,15 @@ def _manifest_rows(
             if timestamp < since:
                 break
             ecosystem, slash, key = name.partition("/")
-            if (
-                not slash
-                or not ecosystem
-                or ecosystem in {".", ".."}
-                or not OSV_ID.fullmatch(key)
-            ):
+            if not slash or not ecosystem or ecosystem in {".", ".."}:
                 raise ValueError("Invalid OSV manifest path")  # noqa: TRY003
-            yield (
-                fp.tell(),
-                timestamp,
-                quote(ecosystem, safe="") + "/" + quote(key, safe=""),
-            )
+            target = None
+            if OSV_ID.fullmatch(key):
+                target = quote(ecosystem, safe="") + "/" + quote(key, safe="")
+            else:
+                logger.warning(f"CVE osv 跳过非法公告 ID {key!r}；manifest={name!r}")
+            # Rejected IDs still advance the byte checkpoint and high watermark.
+            yield fp.tell(), timestamp, target
 
 
 class _MissingAdvisoryError(Exception):
@@ -406,12 +437,17 @@ async def _osv_delta(
     rows = _manifest_rows(directory / key, pos, since)
     try:
         while batch := await asyncio.to_thread(list, itertools.islice(rows, 12)):
-            records = await asyncio.gather(
-                *(_osv_record(client, name) for _, _, name in batch)
+            records = iter(
+                await asyncio.gather(
+                    *(_osv_record(client, name) for _, _, name in batch if name)
+                )
             )
             facts = []
-            for (_, stamp, name), record in zip(batch, records, strict=True):
+            for _, stamp, name in batch:
                 high = max(stamp, high)
+                if name is None:
+                    continue
+                record = next(records)
                 key_id = name.partition("/")[2]
                 if record is None:
                     if stamp > reconciled:
@@ -472,7 +508,9 @@ async def _osv(
         "reconciled": cursor.get("reconciled", ""),
     }
     prune(directory, {key})
-    async for page in _archive_pages(_osv_archive(directory / key), cursor, finish):
+    async for page in _archive_pages(
+        _osv_archive(directory / key, int(cursor.get("offset", 0))), cursor, finish
+    ):
         yield page
 
 

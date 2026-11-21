@@ -12,7 +12,10 @@ from datetime import UTC, datetime
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from .models import SOURCES, URGENT_SCORE, Bulletin, Evidence, Page, aggregate
+from filelock import AsyncFileLock
+
+from . import search_index
+from .models import SOURCES, URGENT_SCORE, Bulletin, Evidence, Listing, Page, aggregate
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -86,6 +89,37 @@ ON CONFLICT(id) DO UPDATE SET
     latest_event=excluded.latest_event, bootstrap_date=excluded.bootstrap_date,
     fingerprint=excluded.fingerprint
 """
+_COUNT_PENDING = "SELECT 1 FROM meta WHERE key='bulletin_count_pending'"
+_COUNT_TOTAL = "SELECT CAST(value AS INTEGER) FROM meta WHERE key='bulletin_total'"
+_COUNT_TRIGGERS = (
+    """CREATE TRIGGER IF NOT EXISTS cve_bulletin_count_insert
+    AFTER INSERT ON bulletins BEGIN
+      UPDATE meta SET value=CAST(value AS INTEGER)+1 WHERE key='bulletin_total';
+    END""",
+    """CREATE TRIGGER IF NOT EXISTS cve_bulletin_count_delete
+    AFTER DELETE ON bulletins BEGIN
+      UPDATE meta SET value=CAST(value AS INTEGER)-1 WHERE key='bulletin_total';
+    END""",
+)
+
+
+def _count_baseline(db: sqlite3.Connection) -> int | None:
+    if db.execute(_COUNT_PENDING).fetchone() is None:
+        return None
+    # While pending, bulletin_total accumulates the signed change since startup.
+    # Both terms come from the same WAL read snapshot, leaving the writer free.
+    return db.execute(
+        f"SELECT (SELECT count(*) FROM bulletins) - ({_COUNT_TOTAL})"
+    ).fetchone()[0]
+
+
+def _publish_count(db: sqlite3.Connection, baseline: int) -> None:
+    db.execute(
+        "UPDATE meta SET value=CAST(value AS INTEGER)+? WHERE key='bulletin_total' "
+        f"AND EXISTS ({_COUNT_PENDING})",
+        (baseline,),
+    )
+    db.execute("DELETE FROM meta WHERE key='bulletin_count_pending'")
 
 
 def _json(value: object) -> str:
@@ -380,6 +414,12 @@ class Store:
         self.path = path
         self.epss_history_days = epss_history_days
         self._writer = asyncio.Lock()
+        self._trigram: bool | None = None
+
+    def _supports_trigram(self, db: sqlite3.Connection) -> bool:
+        if self._trigram is None:
+            self._trigram = search_index.supported(db)
+        return self._trigram
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=_BUSY_SECONDS, isolation_level=None)
@@ -409,6 +449,15 @@ class Store:
                     "INSERT OR IGNORE INTO sources(source) VALUES (?)",
                     ((source,) for source in SOURCES),
                 )
+                if db.execute(_COUNT_TOTAL).fetchone() is None:
+                    if db.execute("SELECT 1 FROM bulletins LIMIT 1").fetchone():
+                        db.execute(
+                            "INSERT INTO meta VALUES('bulletin_count_pending','1')"
+                        )
+                    db.execute("INSERT INTO meta VALUES('bulletin_total','0')")
+                self._supports_trigram(db)
+                for statement in _COUNT_TRIGGERS:
+                    db.execute(statement)
 
     async def init(self) -> None:
         async with self._writer:
@@ -430,6 +479,30 @@ class Store:
                 return await asyncio.to_thread(self._transaction, fn, write=True)
         return await asyncio.to_thread(self._transaction, fn, write=False)
 
+    async def _seed_count(self) -> None:
+        # Coordinate the one long read across workers without locking the database.
+        async with AsyncFileLock(self.path.with_name(f"{self.path.name}.count.lock")):
+            baseline = await self.run(_count_baseline)
+            if baseline is not None:
+                await self.run(partial(_publish_count, baseline=baseline), write=True)
+
+    async def optimize(self, *, batch_size: int = _BATCH) -> None:
+        """Yield the writer between batches while building optional CVE indexes."""
+        if batch_size <= 0:
+            msg = "Search index batch size must be positive"
+            raise ValueError(msg)
+        if await self.run(lambda db: bool(db.execute(_COUNT_PENDING).fetchone())):
+            await self._seed_count()
+        if not await self.run(
+            lambda db: search_index.prepare(db, trigram=self._supports_trigram(db)),
+            write=True,
+        ):
+            return
+        step = partial(search_index.advance, batch_size=batch_size)
+        # Store.run releases the writer and awaits a worker thread each time.
+        while not await self.run(step, write=True):
+            continue
+
     async def cursor(self, source: str) -> dict[str, Any]:
         def read(db: sqlite3.Connection) -> dict[str, Any]:
             row = db.execute(
@@ -448,10 +521,13 @@ class Store:
         )
 
     async def ingest(self, source: str, page: Page) -> None:
-        await self.run(
-            partial(_ingest, source=source, page=page, days=self.epss_history_days),
-            write=True,
-        )
+        def write(db: sqlite3.Connection) -> None:
+            if not self._supports_trigram(db):
+                # A new collector may inherit triggers created by another runtime.
+                search_index.suspend(db)
+            _ingest(db, source, page, self.epss_history_days)
+
+        await self.run(write, write=True)
 
     async def lookup(self, ident: str) -> Bulletin | None:
         def read(db: sqlite3.Connection) -> Bulletin | None:
@@ -465,29 +541,40 @@ class Store:
 
         return await self.run(read)
 
-    async def search(self, term: str, limit: int = 10) -> list[Bulletin]:
-        def read(db: sqlite3.Connection) -> list[Bulletin]:
+    async def search(self, term: str, limit: int = 10) -> list[Listing]:
+        def read(db: sqlite3.Connection) -> list[Listing]:
             word = term.strip()
             if not word:
                 return []
-            rows = db.execute(
-                "SELECT id FROM bulletins WHERE withdrawn=0 AND "
-                "(instr(lower(id),lower(?)) OR instr(lower(title),lower(?)) OR "
-                " instr(lower(vendors),lower(?)) OR instr(lower(products),lower(?))) "
-                "ORDER BY score DESC,published DESC,id LIMIT ?",
-                (word, word, word, word, max(0, limit)),
+            phrase = (
+                search_index.candidate(db, word) if self._supports_trigram(db) else None
             )
-            return _load(db, [row[0] for row in rows])
+            join = (
+                "JOIN bulletin_search ON b.rowid=bulletin_search.rowid "
+                "AND bulletin_search MATCH ? "
+                if phrase is not None
+                else ""
+            )
+            params = (phrase,) if phrase is not None else ()
+            rows = db.execute(
+                f"SELECT b.id,b.title,b.score FROM bulletins b {join}WHERE "
+                "b.withdrawn=0 AND (instr(lower(b.id),lower(?)) OR "
+                "instr(lower(b.title),lower(?)) OR instr(lower(b.vendors),lower(?)) "
+                "OR instr(lower(b.products),lower(?))) "
+                "ORDER BY b.score DESC,b.published DESC,b.id LIMIT ?",
+                (*params, word, word, word, word, max(0, limit)),
+            )
+            return [Listing(*row) for row in rows]
 
         return await self.run(read)
 
-    async def today(self, start_iso: str, limit: int = 10) -> list[Bulletin]:
+    async def today(self, start_iso: str, limit: int = 10) -> list[Listing]:
         start = datetime.fromisoformat(start_iso)
         utc = (start if start.tzinfo else start.replace(tzinfo=UTC)).astimezone(UTC)
 
-        def read(db: sqlite3.Connection) -> list[Bulletin]:
+        def read(db: sqlite3.Connection) -> list[Listing]:
             rows = db.execute(
-                "SELECT id FROM bulletins WHERE withdrawn=0 AND "
+                "SELECT id,title,score FROM bulletins WHERE withdrawn=0 AND "
                 "published BETWEEN ? AND ? "
                 "ORDER BY published DESC,id LIMIT ?",
                 (
@@ -496,7 +583,7 @@ class Store:
                     max(0, limit),
                 ),
             )
-            return _load(db, [row[0] for row in rows])
+            return [Listing(*row) for row in rows]
 
         return await self.run(read)
 
@@ -530,7 +617,12 @@ class Store:
         return await self.run(read)
 
     async def stats(self) -> dict[str, Any]:
-        def read(db: sqlite3.Connection) -> dict[str, Any]:
+        def read(db: sqlite3.Connection) -> dict[str, Any] | None:
+            total = db.execute(
+                f"{_COUNT_TOTAL} AND NOT EXISTS ({_COUNT_PENDING})"
+            ).fetchone()
+            if total is None:
+                return None
             cutoff = db.execute(
                 "SELECT value FROM meta WHERE key='initialized_at'"
             ).fetchone()
@@ -544,10 +636,12 @@ class Store:
                 for row in db.execute("SELECT * FROM sources")
             }
             return {
-                "total": db.execute("SELECT count(*) FROM bulletins").fetchone()[0],
+                "total": total[0],
                 "ready": bool(cutoff),
                 "initialized_at": cutoff[0] if cutoff else None,
                 "sources": sources,
             }
 
-        return await self.run(read)
+        while (result := await self.run(read)) is None:
+            await self._seed_count()
+        return result

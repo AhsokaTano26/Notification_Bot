@@ -5,17 +5,23 @@ from typing import TYPE_CHECKING, Any, cast
 import httpx
 import nonebot
 import pytest
+from nonebot.adapters.qq.models import PostGroupMessagesReturn
 
-from src.plugins import generic_webhook
+from src.plugins import generic_webhook  # noqa: F401 -- register HTTP route
+from src.plugins.notification_core import transport
 
 if TYPE_CHECKING:
     from nonebot.drivers.fastapi import Driver as FastAPIDriver
 
 WEBHOOK_PATH = "/webhook/general"
+HTTP_ACCEPTED = 202
 HTTP_OK = 200
 HTTP_BAD_REQUEST = 400
 HTTP_BAD_GATEWAY = 502
 HTTP_SERVICE_UNAVAILABLE = 503
+
+
+pytestmark = pytest.mark.usefixtures("notification_service")
 
 
 class FakeBot:
@@ -25,10 +31,13 @@ class FakeBot:
         self.sent: list[tuple[str, Any]] = []
         self.fail = fail
 
-    async def send_to_group(self, group_openid: str, message: Any) -> None:
+    async def send_to_group(
+        self, group_openid: str, message: Any
+    ) -> PostGroupMessagesReturn:
         if self.fail:
             raise RuntimeError
-        self.sent.append((group_openid, message))
+        self.sent.append((group_openid, message.data["markdown"].content))
+        return PostGroupMessagesReturn.model_validate({"id": "qq-confirmed"})
 
 
 async def _post(payload: Any) -> httpx.Response:
@@ -45,32 +54,42 @@ async def test_general_webhook_sends_titled_message_to_configured_group(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     bot = FakeBot()
-    monkeypatch.setattr(generic_webhook, "_get_qq_bot", lambda: bot)
+    monkeypatch.setattr(transport, "get_bot", lambda _: bot)
 
     response = await _post({"title": "Build", "message": "Deployment finished"})
 
     assert response.status_code == HTTP_OK
     assert response.json() == {"status": "forwarded"}
-    assert bot.sent == [("test-generic-openid", "Build\nDeployment finished")]
+    assert bot.sent == [
+        (
+            "test-generic-openid",
+            "**🔵 Build · 通知**\n\n```text\nDeployment finished\n```",
+        )
+    ]
 
 
 async def test_general_webhook_accepts_message_without_title(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     bot = FakeBot()
-    monkeypatch.setattr(generic_webhook, "_get_qq_bot", lambda: bot)
+    monkeypatch.setattr(transport, "get_bot", lambda _: bot)
 
     response = await _post({"message": "  Deployment finished  "})
 
     assert response.status_code == HTTP_OK
-    assert bot.sent == [("test-generic-openid", "Deployment finished")]
+    assert bot.sent == [
+        (
+            "test-generic-openid",
+            "**🔵 通用通知 · 通知**\n\n```text\nDeployment finished\n```",
+        )
+    ]
 
 
 async def test_general_webhook_formats_structured_notification(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     bot = FakeBot()
-    monkeypatch.setattr(generic_webhook, "_get_qq_bot", lambda: bot)
+    monkeypatch.setattr(transport, "get_bot", lambda _: bot)
 
     response = await _post(
         {
@@ -88,14 +107,15 @@ async def test_general_webhook_formats_structured_notification(
     assert bot.sent == [
         (
             "test-generic-openid",
-            "🔴 部署失败\n"
+            "**🔴 部署失败 · 错误**\n\n"
+            "[查看详情](https://example.com/build/42)\n\n```text\n"
             "来源：CI/CD\n"
             "时间：2026-09-26 20:00:00+08:00\n"
             "环境：production\n"
             "重试次数：0\n"
             "需回滚：true\n"
             "\n构建失败\n"
-            "链接：https://example.com/build/42",
+            "```",
         )
     ]
 
@@ -104,12 +124,14 @@ async def test_general_webhook_formats_level_without_title(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     bot = FakeBot()
-    monkeypatch.setattr(generic_webhook, "_get_qq_bot", lambda: bot)
+    monkeypatch.setattr(transport, "get_bot", lambda _: bot)
 
     response = await _post({"message": "容量接近上限", "level": "warning"})
 
     assert response.status_code == HTTP_OK
-    assert bot.sent == [("test-generic-openid", "🟡 警告\n容量接近上限")]
+    assert bot.sent == [
+        ("test-generic-openid", "**🟡 通用通知 · 警告**\n\n```text\n容量接近上限\n```")
+    ]
 
 
 @pytest.mark.parametrize(
@@ -132,7 +154,7 @@ async def test_general_webhook_rejects_invalid_payload(
     monkeypatch: pytest.MonkeyPatch, payload: Any
 ) -> None:
     bot = FakeBot()
-    monkeypatch.setattr(generic_webhook, "_get_qq_bot", lambda: bot)
+    monkeypatch.setattr(transport, "get_bot", lambda _: bot)
 
     response = await _post(payload)
 
@@ -144,7 +166,7 @@ async def test_general_webhook_rejects_oversized_message(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     bot = FakeBot()
-    monkeypatch.setattr(generic_webhook, "_get_qq_bot", lambda: bot)
+    monkeypatch.setattr(transport, "get_bot", lambda _: bot)
 
     response = await _post({"message": "x" * 1901})
 
@@ -156,7 +178,7 @@ async def test_general_webhook_rejects_oversized_combined_message(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     bot = FakeBot()
-    monkeypatch.setattr(generic_webhook, "_get_qq_bot", lambda: bot)
+    monkeypatch.setattr(transport, "get_bot", lambda _: bot)
 
     response = await _post({"message": "x" * 1890, "fields": {"环境": "production"}})
 
@@ -168,7 +190,7 @@ async def test_general_webhook_reports_missing_group(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     bot = FakeBot()
-    monkeypatch.setattr(generic_webhook, "_get_qq_bot", lambda: bot)
+    monkeypatch.setattr(transport, "get_bot", lambda _: bot)
     from src.plugins.runtime_config import store
 
     await store.set_setting("GENERAL_WEBHOOK_GROUP_OPENID", "")
@@ -182,17 +204,18 @@ async def test_general_webhook_reports_missing_group(
 async def test_general_webhook_reports_disconnected_bot(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(generic_webhook, "_get_qq_bot", lambda: None)
+    monkeypatch.setattr(transport, "get_bot", lambda _: None)
 
     response = await _post({"message": "hello"})
 
-    assert response.status_code == HTTP_SERVICE_UNAVAILABLE
+    assert response.status_code == HTTP_ACCEPTED
+    assert response.json()["receipt"]
 
 
 async def test_general_webhook_reports_qq_send_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(generic_webhook, "_get_qq_bot", lambda: FakeBot(fail=True))
+    monkeypatch.setattr(transport, "get_bot", lambda _: FakeBot(fail=True))
 
     response = await _post({"message": "hello"})
 
